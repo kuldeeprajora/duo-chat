@@ -34,6 +34,9 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
+      # Cache Gradle downloads (fewer requests to Maven Central → avoids 429 rate limits)
+      - uses: gradle/actions/setup-gradle@v4
+
       # Keep the same signing key between builds so new APKs install as updates
       - name: Restore signing key
         uses: actions/cache@v4
@@ -72,7 +75,7 @@ jobs:
         run: |
           cd build/android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon || (sleep 60 && ./gradlew assembleDebug --no-daemon)
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/DuoChat.apk"
 
       - name: Publish release
