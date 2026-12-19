@@ -1,0 +1,83 @@
+# Builds the Android APK (Capacitor wrapper around index.html) on every push to main
+# and publishes it as the "latest-apk" GitHub Release → download DuoChat.apk from the Releases page.
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      # Keep the same signing key between builds so new APKs install as updates
+      - name: Restore signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: duochat-debug-keystore-v1
+
+      - name: Create Capacitor project
+        run: |
+          mkdir -p build/www build/assets
+          cp index.html manifest.json icon.svg icon-192.png icon-512.png build/www/
+          cp assets/icon-only.png build/assets/icon-only.png
+          cd build
+          npm init -y > /dev/null
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm install -D @capacitor/assets
+          npx cap init "Duo Chat" com.duochat.app --web-dir www
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.duochat.app",
+            "appName": "Duo Chat",
+            "webDir": "www",
+            "android": { "adjustMarginsForEdgeToEdge": "auto" }
+          }
+          EOF
+          npx cap add android
+          npx capacitor-assets generate --android \
+            --iconBackgroundColor '#00a884' --iconBackgroundColorDark '#00a884' \
+            --splashBackgroundColor '#111b21' --splashBackgroundColorDark '#111b21'
+          npx cap sync android
+          # unique, increasing version so each APK installs as an update
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
+
+      - name: Build APK
+        run: |
+          cd build/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/DuoChat.apk"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest-apk --yes --cleanup-tag || true
+          gh release create latest-apk DuoChat.apk \
+            --title "Duo Chat APK (build ${{ github.run_number }})" \
+            --notes "Android app for Duo Chat. Download DuoChat.apk on your phone, open it, and allow 'Install unknown apps'. Same rooms as the website: https://kuldeeprajora.github.io/duo-chat/"

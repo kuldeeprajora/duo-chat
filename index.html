@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Duo Chat">
 <meta name="robots" content="noindex, nofollow">
+<!-- Change this if you host the site somewhere else -->
+<meta name="duochat-public-url" content="https://kuldeeprajora.github.io/duo-chat/">
 <title>Duo Chat</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -148,6 +150,10 @@
       <p class="sub">Private 2-person real-time chat. Nothing is stored on any server — messages live only in this browser tab.</p>
 
       <form id="setup-form" autocomplete="off" novalidate>
+        <div class="field-row" style="margin-bottom:12px">
+          <input id="f-invite" type="text" placeholder="Got an invite link? Paste it here" spellcheck="false" autocomplete="off">
+          <button type="button" class="btn" id="use-invite">Use</button>
+        </div>
         <div id="role-badge" class="role"></div>
 
         <label for="f-name"><b>Your display name</b></label>
@@ -191,6 +197,7 @@
         <button type="submit" class="btn primary" id="join-btn">Save &amp; Join Chat</button>
         <div class="btn-line">
           <button type="button" class="btn ghost" id="cancel-btn" hidden>Back to chat</button>
+          <button type="button" class="btn ghost" id="device-btn" hidden>📱 Use admin on my other device</button>
           <button type="button" class="btn danger" id="reset-btn">Reset saved settings</button>
         </div>
       </form>
@@ -270,7 +277,9 @@ const randHex = (bytes = 16) => {
   const a = new Uint8Array(bytes); crypto.getRandomValues(a);
   return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
 };
-const pageUrl = () => location.href.split('#')[0].split('?')[0];
+// Public address of the hosted site (used for invite links + ntfy click links, also inside the APK)
+const PUBLIC_URL = (document.querySelector('meta[name="duochat-public-url"]') || {}).content || '';
+const pageUrl = () => (window.Capacitor && PUBLIC_URL) ? PUBLIC_URL : location.href.split('#')[0].split('?')[0];
 const hhmm = ts => new Date(ts).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', hour12:false });
 const dayLabel = ts => {
   const d = new Date(ts), now = new Date();
@@ -377,8 +386,11 @@ async function syncAdminState() {
 }
 
 async function onAdmin(p) {
-  if (isAdmin()) return;                                  // admins don't take orders
+  // Members verify with the admin's public key; an admin verifies with its own key,
+  // so the admin's other device (phone ↔ PC) stays in sync too.
+  if (isAdmin()) { const k = storedAdminKeys(); if (!k) return; S.adminPub = { x:k.pub.x, y:k.pub.y }; }
   const cmd = await verifyCmd(p);
+  if (isAdmin()) S.adminPub = null;
   if (!cmd || cmd.room !== S.room || typeof cmd.v !== 'number') return;
   const lastKey = 'duochat.lastv.' + S.room + '.' + cmd.t;
   if (cmd.v <= (+localStorage.getItem(lastKey) || 0)) return; // replay protection
@@ -483,6 +495,7 @@ function showSetup(prefill, editing) {
     : '👑 You are the admin — you control the room and its settings.';
   renderNtfyLinks();
   $('cancel-btn').hidden = !editing;
+  $('device-btn').hidden = !(editing && S && isAdmin() && !member);
   $('setup-err').hidden = true;
   $('chat').hidden = true; $('setup').hidden = false;
   $('setup').scrollTop = 0;
@@ -774,7 +787,11 @@ async function bcast(event, payload) {
 function onPresence() {
   const state = channel.presenceState();
   const others = [];
-  for (const [key, metas] of Object.entries(state)) if (key !== myId) others.push(...metas);
+  for (const [key, metas] of Object.entries(state)) {
+    if (key === myId) continue;
+    // my own other devices (phone/PC) announce my ntfy topic → they are not "the partner"
+    others.push(...metas.filter(p => !(p.topic && S.myTopic && p.topic === S.myTopic)));
+  }
   const wasOnline = peer.online;
   peer.online = others.length > 0;
   peer.visible = others.some(p => p.visible);
@@ -1025,7 +1042,8 @@ setInterval(() => {                     // watchdog: retry pending messages / de
 /* =====================================================================
    Service worker (PWA: installable + notifications on Android)
    ===================================================================== */
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+const IN_APP = !!window.Capacitor;          // running inside the Android APK
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !IN_APP) {
   navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW registration failed', err));
 }
 
@@ -1036,8 +1054,23 @@ function handleInvite() {
   const m = location.hash.match(/invite=([A-Za-z0-9_-]+)/);
   if (!m) return false;
   history.replaceState(null, '', pageUrl()); // remove secrets from the address bar
+  return applyInvite(m[1]);
+}
+function applyInvite(code) {
   try {
-    const inv = JSON.parse(b64dec(m[1]));
+    const inv = JSON.parse(b64dec(code));
+    if (inv.ad) {                               // admin link for my own other device
+      if (!inv.ad.priv || !inv.ad.pub) throw 0;
+      const cur = storedAdminKeys();
+      if (cur && cur.pub.x !== inv.ad.pub.x && !confirm('This browser already has a different admin key. Replace it?')) return true;
+      localStorage.setItem(ADMIN_KEY, JSON.stringify(inv.ad));
+      if (typeof inv.s === 'boolean') localStorage.setItem('duochat.cfg.' + inv.r, JSON.stringify({ saveChat:inv.s, v:inv.cv || 0 }));
+      const pre = Object.assign({}, S || {}, { url:inv.u, key:inv.k, room:inv.r, myTopic:inv.t || '', partnerTopic:inv.p || '', name:inv.n || (S && S.name) || '', role:'admin', adminPub:null });
+      if (S && S.room === inv.r) loadCfg();
+      showSetup(pre, !!S);
+      toast('👑 Admin access loaded on this device.\nTap “Save & Join”.', 5000);
+      return true;
+    }
     const mine = storedAdminKeys();
     const ownLink = inv.a && mine && mine.pub.x === inv.a.x && mine.pub.y === inv.a.y;
     const pre = Object.assign({}, S || {}, { url:inv.u, key:inv.k, room:inv.r });
@@ -1050,6 +1083,24 @@ function handleInvite() {
   } catch { toast('That invite link looks broken.'); return false; }
 }
 window.addEventListener('hashchange', handleInvite); // invite pasted into an already-open tab
+
+// Paste box (needed inside the Android app, where links open in the browser instead)
+$('use-invite').onclick = () => {
+  const v = $('f-invite').value.trim(); $('f-invite').value = '';
+  const m = v.match(/invite=([A-Za-z0-9_-]+)/) || v.match(/^([A-Za-z0-9_-]{40,})$/);
+  if (!m) { toast('Paste the full invite link (it contains “#invite=”).'); return; }
+  applyInvite(m[1]);
+};
+
+// Admin: copy a link that installs the same admin identity on my phone / other PC
+$('device-btn').onclick = async () => {
+  if (!S || !isAdmin()) return;
+  if (!confirm('This link gives FULL ADMIN control. Open it only on your own phone/PC and never share it. Continue?')) return;
+  const keys = await getAdminKeys();
+  const link = pageUrl() + '#invite=' + b64enc(JSON.stringify({ u:S.url, k:S.key, r:S.room, t:S.myTopic, p:S.partnerTopic, n:S.name, s:cfg.saveChat, cv:cfg.v, ad:keys }));
+  try { await navigator.clipboard.writeText(link); toast('Admin device link copied 📋\nOpen it (or paste it) on your other device.', 5000); }
+  catch { prompt('Copy this admin link (keep it private!):', link); }
+};
 
 (function boot() {
   if (S) loadCfg();

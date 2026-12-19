@@ -85,7 +85,21 @@ If you reset settings or change browser/phone, you get a new admin key. Then cre
 
 ---
 
-## 5. Turning it into an Android APK / Windows EXE (later, all free)
+## 5. Live links
+
+- **Website:** https://kuldeeprajora.github.io/duo-chat/
+- **Android APK:** https://github.com/kuldeeprajora/duo-chat/releases/tag/latest-apk → download `DuoChat.apk` on the phone → open it → allow *Install unknown apps*.
+  A new APK is built automatically (GitHub Actions) every time you push to `main`.
+
+### Cross-platform: website ⇄ app
+The website and the APK use the **same Supabase room**, so a message sent from the website shows up in the app and vice versa (PC browser, Android app, iPhone browser: any mix).
+
+- **Partner on the app:** inside the APK, tapping a link opens the browser instead of the app. So copy the invite link, and in the app paste it into **“Got an invite link? Paste it here” → Use**.
+- **You (admin) on both PC and phone:** in ⚙️ settings tap **📱 Use admin on my other device**. This copies a private link; paste it in the app on your phone (or open it in another browser). Both of your devices become admin, share your ntfy topic, and stay in sync. Never share this link: it gives full admin control.
+- Each device keeps its own copy of the chat (nothing is on a server). With **Save chat history** ON, messages you missed on one device are delivered when you're both online. Messages sent from your *other* device appear on this device as coming from your name.
+- Inside the APK, Android's in-app notifications don't work (WebView limitation). Use **ntfy** for phone alerts; it works whether the app is open or closed.
+
+## 6. Other packaging options (optional)
 
 Do this only once the web version works. Both options just wrap your GitHub Pages URL, so updating the site updates the apps.
 
