@@ -1,0 +1,149 @@
+# Duo Chat: full context for the next agent
+
+Read this file before you change anything. It covers what the owner wants, how the app is built and why, how it is deployed, what has been tested, and the traps already found. `README.md` is the user-facing guide. This file is for whoever maintains the app.
+
+---
+
+## 1. The owner and how to work with them
+
+- The owner speaks **Hindi/Hinglish** and wants replies in simple Hinglish. They are not a developer: they want a working tool, not choices. Decide technical details yourself, then explain the result plainly.
+- They are the **admin**. Their partner is the only other user.
+- **Hard constraint:** the owner could send the partner a link **only once**. After that, the chat itself is their only channel. So never break the live URL, the room, or the rejoin path. A change that forces a new link, a new room, or a reinstall for the partner is not acceptable.
+- The partner has **no phone**. They use the **website on a computer** only. For them it must be "as easy as WhatsApp": click the link, chat. No setup.
+- The owner uses the **Android APK** and/or the website.
+
+## 2. Requirements, in the order they were asked
+
+1. A private real-time chat for 2 people, as one `index.html` hosted on GitHub Pages. Supabase Realtime **Broadcast + Presence** only, with **no database tables**. Nothing is stored on a server.
+2. Dark, WhatsApp-like UI. Typing indicator, online/last-seen, ticks (🕓 → ✓ → ✓✓ → blue ✓✓ seen), Clear chat, Test notification, invite link, PWA.
+3. **Admin-only settings.** A "Save chat history" toggle that only the admin can change; it applies to both devices.
+4. Notifications even when the app or tab is not active. This uses ntfy.sh phone push plus browser notifications.
+5. Hosted on GitHub, an **APK**, and cross-platform (website ⇄ phone).
+6. **Rejoin without a new link.** The partner can come back by typing the same Room ID.
+7. The Supabase URL and key are built in, so nobody has to set up Supabase.
+8. **One-click invite.** The partner opens the link and lands straight in the chat.
+9. **Notifications for the admin only.** The partner gets no alerts, sounds, prompts, test button, or ntfy settings. The partner's messages ping the admin's ntfy topic. The admin's messages never ping the partner.
+10. **Edit sent messages** (✏️). The other side sees "edited". An edit made while the partner was offline reaches them when they return.
+11. **Photo sharing.** Photos are compressed in the browser and sent in chunks over Realtime, never stored on a server. Captions, a preview, a full-size viewer, and paste-to-send all work.
+12. **The message box must stay above the phone keyboard** (this was fixed for the APK).
+13. The repo stays **public**. The owner chose this, because a private repo on a free plan turns off Pages, and the APK link would need a GitHub login.
+
+## 3. Live resources
+
+| What | Where |
+|---|---|
+| Repo (public) | https://github.com/kuldeeprajora/duo-chat, branch `main` |
+| Website (GitHub Pages, legacy build from `main` root) | https://kuldeeprajora.github.io/duo-chat/ |
+| APK (always the latest) | https://github.com/kuldeeprajora/duo-chat/releases/download/latest-apk/DuoChat.apk |
+| Supabase project | `vppqikihovlznnktemcq` (Realtime on, public channel access on). Only the **publishable** key is used, and it sits in `index.html` meta tags. The secret key is never used. |
+| ntfy | public https://ntfy.sh, no account. Topics are random `duochat-<hex>` names. |
+| Repo secret | `ANDROID_DEBUG_KEYSTORE`: a base64 PKCS12 keystore (password `android`, alias `androiddebugkey`). It gives every APK the same signature, so new builds install as updates. **Do not regenerate it.** A different key forces an uninstall, and the app data (admin key, history) would be lost. |
+
+## 4. Files
+
+| File | Purpose |
+|---|---|
+| `index.html` | **The whole app**: HTML, CSS and JS (~1500 lines). It uses supabase-js@2 from the jsdelivr CDN. |
+| `manifest.json`, `sw.js` | PWA. The service worker cache is `duochat-v2`, network-first for its own files, and has a notificationclick handler. The SW is skipped inside the APK. |
+| `icon.svg`, `icon-192.png`, `icon-512.png`, `assets/icon-only.png` | Icons. The 1024 px one is used by `@capacitor/assets` for the APK. |
+| `.github/workflows/android-apk.yml` | Builds the APK on every push to `main` and replaces the `latest-apk` release. |
+| `README.md` | User-facing setup and usage guide. |
+| `.claude/launch.json` | Local test server: `python3 -m http.server 8765 --bind 127.0.0.1`. |
+| `DuoChat.apk`, `DuoChat.zip` | Local copies only (git-ignored). |
+
+## 5. How `index.html` works
+
+### Config via meta tags
+- `duochat-public-url`: the public site URL. Used for invite and ntfy click links inside the APK, where `location` is not the site.
+- `duochat-default-url` / `duochat-default-key`: the built-in Supabase URL and publishable key. When the defaults are in use, the server fields are hidden on the setup form.
+
+### Identity and roles
+- `myId` is random **per page load** and is the presence key.
+- **Admin** = the creator of the room. On creation, an **ECDSA P-256** key pair is generated with WebCrypto and stored in `localStorage['duochat.adminkey.v1']`.
+- The admin's public key `{x,y}` travels in the invite link (field `a`) and in presence meta (`apub`). A member who rejoins by typing the Room ID learns it TOFU from the admin's presence.
+- **Admin commands are signed**: `t` = `config` | `clear` | `move`, with `room` and an increasing `v`. They are replay-protected per type through `duochat.lastv.<room>.<type>`. The member rejects anything unsigned or forged. The admin's other devices verify with the admin's own key. A "📱 Use admin on my other device" link exists for that.
+
+### localStorage / sessionStorage keys
+- `duochat.settings.v1`: name, room, server, role, ntfy topics, smart-ping.
+- `duochat.cfg.<room>`: `{saveChat, v}`, the room config set by the admin.
+- `duochat.history.<room>`: messages. These go in **localStorage** when Save chat is ON, and in **sessionStorage** when it is OFF. `MAX_HISTORY` = 500.
+- `duochat.adminkey.v1`, `duochat.lastv.*`, `duochat.admincmd.clear.*`, `duochat.peer.*` (last-seen), `duochat.dismiss.*` (helper bar).
+
+### Realtime channel (one per room)
+Broadcast uses `self:false, ack:true`. Events:
+
+| event | payload / meaning |
+|---|---|
+| `msg` | `{id, from, name, text, ts, editedAt}`: a text message |
+| `img` | a photo chunk: `{id, from, name, ts, text(caption), editedAt, n, i, d}`. Chunks are reassembled and then go through `onMessage` with `kind:'image', img:<dataURL>` |
+| `ack` | `{ids, seen}`: delivered or seen |
+| `typing` | `{name, typing}` |
+| `edit` / `eack` | `{id, text, editedAt}` / ack of that edit |
+| `admin` | a signed admin command |
+| presence `sync` | meta `{name, visible, at, topic, role, apub}` |
+
+- **Reliability:** messages stay `pending`/`sent` until acked, and are re-sent when the partner comes back online (`flushOutbox`). Duplicates are dropped by id but always re-acked. A late copy carrying a newer `editedAt` updates the text. Unacked edits are re-sent on presence join (`resendEdits`).
+- **Reconnect:** a `connGen` generation counter, `removeAllChannels()` before re-creating, exponential retry, a 15 s watchdog, and a forced reconnect after more than 3 minutes hidden.
+- **Room change guard:** the admin can't change room or server while the partner is offline without confirming. If the partner is online, a signed `move` is sent first.
+
+### Photos
+- `compressImage`: canvas → JPEG. Max side starts at 1280 and quality at 0.8, both shrinking until the result is ≤ `IMG_MAX` (450k chars of data URL, ~330 KB).
+- Sent in chunks of `IMG_CHUNK` = 60k chars, 60 ms apart. The receiver checks `IMG_RE` (data:image base64 only) and allows at most 40 chunks. Partial transfers expire after 2 min.
+- Storage: if localStorage is full, `saveHistory` drops the image data of the **oldest photos** from the saved copy and keeps captions. Such photos show "📷 Photo (not kept on this device)".
+
+### Notifications (admin only)
+- `notify()` (browser) and `chime()` return early for non-admins. `pingPartner()` returns early **for the admin**, so only the partner's app posts to ntfy, and only to the admin's topic.
+- ntfy: POST JSON to `https://ntfy.sh/` with a `text/plain` body (no CORS preflight). Generic text only, `"New message arrived"`, **never the message text**. There is a 15 s throttle, and "smart ping" skips the ping when the admin is visibly online.
+- Topics are exchanged automatically through presence. The partner's ntfy UI, test button and helper bar are hidden.
+
+### Mobile keyboard
+- `#app` is `position:fixed` with `height: var(--app-h)` and `top: var(--app-top)`, which `fitViewport()` sets from `visualViewport` (browsers). The viewport meta includes `interactive-widget=resizes-content`.
+- **APK:** edge-to-edge Android does not shrink the WebView for the keyboard. `@capacitor/keyboard` events give the keyboard height. `kbExtra` = the height minus whatever the WebView already shrank, and it is subtracted from `--app-h`.
+
+### One-click invite
+- The link is `#invite=<base64url JSON>` with `u` (URL), `k` (key), `r` (room), `t` (admin ntfy topic), `a` (admin pubkey) and `pn` (partner name).
+- A fresh browser auto-joins as a member, straight into the chat. The link **never converts an existing admin browser**. Opening your own link is detected. A `hashchange` listener handles a link pasted into an already-open tab.
+
+## 6. APK build (GitHub Actions)
+
+`.github/workflows/android-apk.yml`, triggered by each push to `main` and by manual dispatch:
+1. Node 22, Temurin Java 21, the runner's preinstalled Android SDK (accept licenses with `sdkmanager --licenses`). **Don't use `android-actions/setup-android`**: it failed because the old `tools` package is gone.
+2. `gradle/actions/setup-gradle@v4` for caching, and `assembleDebug` retries once after 60 s. Maven Central sometimes returns 429.
+3. Builds a Capacitor 7 project in `build/`: copies the web files to `www`, installs `@capacitor/core|cli|android|keyboard@7`, writes `capacitor.config.json` (`adjustMarginsForEdgeToEdge: auto`, Keyboard `resize: native`, `resizeOnFullScreen: true`), `cap add android`, `capacitor-assets generate`, `cap sync`.
+4. `versionCode` = run number, so each APK installs as an update. It is signed with the fixed keystore from the secret.
+5. `gh release delete latest-apk` then `gh release create latest-apk DuoChat.apk`.
+
+Inside the APK, `IN_APP = !!window.Capacitor`: no service worker, and links use `duochat-public-url`.
+
+The website updates automatically through Pages about a minute after each push.
+
+## 7. How to test (what was done each time)
+
+- Serve locally with the `.claude/launch.json` config.
+- Use **two origins**, `http://localhost:8765` (admin) and `http://127.0.0.1:8765` (member), so their localStorage stays separate. Both connect to the **real Supabase project**.
+- Admin: fill name and room → Join → Invite button (stub `navigator.clipboard` and `prompt` to capture the link) → rewrite the link host to 127.0.0.1 → open it in the second tab.
+- To test ntfy without sending anything, override `window.fetch` for URLs containing `ntfy` and record the bodies.
+- To simulate offline, navigate the tab to `/manifest.json` and back.
+- **Clean up afterwards:** Settings → Reset in both tabs, then `localStorage.clear()` and `sessionStorage.clear()`. Use throwaway room names such as `claude-test-…`.
+- Syntax check: extract the inline `<script>` and run `node --check`.
+
+## 8. Verified vs not verified
+
+**Verified on real Supabase:** messages both ways and ticks to Seen; typing; presence; signed config and clear; rejection of forged commands; room move; rejoin by Room ID with TOFU key; one-click invite; missed messages, edits and photos delivered after reconnect; admin-only notifications (partner → admin ntfy ping with generic text; admin → no ping); edit sync; photo send both ways (a 2400×1800 photo compressed to 195 KB in 5 chunks); keyboard fix with a mocked plugin in a phone-sized viewport.
+
+**Not verified:**
+- The APK on a real phone (install, keyboard fix, background behaviour).
+- A real ntfy push arriving on the owner's phone.
+- Real camera photos.
+- The helper bar, because notification permission was denied in the test browser.
+
+## 9. Ideas not built yet
+Delete-for-everyone, reply/quote, voice notes, read receipts per photo, end-to-end encryption of payloads with a key derived from the Room ID (would also protect against anyone who learns the room name), and a desktop EXE (wrap the site with Tauri or Electron, or simply "Install app" from Chrome/Edge).
+
+## 10. Rules to keep
+- Never put the Supabase **secret** key or any keystore or password in the repo. The publishable key is fine.
+- Never send message text to ntfy.
+- Keep it a single `index.html` with no build step for the website.
+- Keep backward compatibility with existing rooms, invite links, saved settings and storage keys. The partner cannot get a new link.
+- Bump the `sw.js` cache name if you change how cached files are served.
+- Commit messages end with a `Co-Authored-By` line for the AI that wrote them.
