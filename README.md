@@ -1,0 +1,107 @@
+# Duo Chat — private 2-person real-time chat
+
+Static web app for GitHub Pages. Messages go through **Supabase Realtime Broadcast** (no database, nothing stored), chat history lives only in the browser (tab-only by default, or saved on each device if the admin turns it on), phone alerts via **ntfy.sh** (generic text only, never your message).
+
+## Files (upload all of them to the repo root)
+
+| File | Purpose |
+|---|---|
+| `index.html` | The whole app (HTML + CSS + JS) |
+| `manifest.json` | Makes it installable (PWA) |
+| `sw.js` | Service worker: offline shell, Android notifications |
+| `icon.svg`, `icon-192.png`, `icon-512.png` | App icons |
+
+The app works with `index.html` alone. The other files add install + Android notification support.
+
+---
+
+## 1. Supabase (free, ~3 minutes, no SQL)
+
+1. Go to <https://supabase.com> → **Start your project** → sign in with GitHub.
+2. **New project** → any name, set a database password (you won't need it), pick the region nearest to you → **Create**. Wait ~1 minute.
+3. Open **Project Settings → API** (or the **Connect** button at the top).
+   - Copy the **Project URL** → `https://xxxx.supabase.co`
+   - Copy the **anon public** key (or the newer **publishable** key `sb_publishable_…`).
+4. Check **Realtime → Settings**: **"Allow public access"** must be **ON** (it is by default). If it's off, the app shows "Can't connect".
+
+You don't need tables, SQL or RLS. The app uses only Broadcast + Presence.
+
+> Note: free Supabase projects pause after about 7 days with no activity. If the chat stops connecting, open the Supabase dashboard and click **Restore project**.
+
+## 2. Phone alerts when the app/site is closed (ntfy, free)
+
+Supabase only delivers messages while the page is open. To get alerts when the app is closed, the app sends a push to **ntfy**. The push says only "New message arrived" and links to the chat. It never contains your message text.
+
+1. Install **ntfy** from the Play Store / F-Droid / App Store.
+2. In the chat setup screen, **My ntfy topic** is generated for you if you leave it empty. Under the field there are two links:
+   - **Open in ntfy app (Android)** subscribes in one tap.
+   - **ntfy web**: open it on desktop/iPhone and tap *Subscribe*. On desktop, allow notifications and turn on background notifications in ntfy web, so alerts arrive even when the chat tab is closed (the browser must be running).
+3. You **don't** need to exchange topics by hand. The first time both of you are online, the app swaps topics automatically.
+4. Tap 🔔 **Test notification** in the chat header. Your phone should get "ntfy is working ✅".
+
+Android tip: in the ntfy app, turn on **Settings → "Instant delivery"** and let it ignore battery optimisation, so alerts show up right away.
+
+Keep topic names long and random: anyone who knows a topic name can subscribe to it.
+
+## 3. Put it on GitHub Pages
+
+1. <https://github.com/new> → repo name e.g. `duo-chat` → **Public** (free Pages needs public for free accounts) → **Create**.
+2. **Add file → Upload files** → drag in all 6 files → **Commit changes**.
+3. **Settings → Pages** → *Source*: **Deploy from a branch** → Branch **main** / **(root)** → **Save**.
+4. After about 1 minute your app is live at `https://<your-username>.github.io/duo-chat/`.
+
+The repo has **no secrets**. URL, key, room and topics are typed into the app and saved only in your browser.
+
+## 4. Pair with your partner (you = 👑 admin)
+
+1. Open the site, fill in the setup screen (tap **Generate** for the Room ID), choose **Save chat history** ON or OFF, and tap **Save & Join**. The person who creates the room is the **admin**.
+2. Tap the 👤+ **invite** icon. This copies a private link with URL + key + room + your ntfy topic + your admin public key, all in the `#` part, which is never sent to any server.
+3. Send it **privately** to your partner. They open it, type a name, and tap **Save & Join**. They join as a **member**. That's it.
+
+### Admin vs member
+| | Admin (you) | Member (partner) |
+|---|---|---|
+| Send / receive messages | ✅ | ✅ |
+| Change name, own ntfy topic, smart ping | ✅ | ✅ |
+| Change Supabase URL / key / Room ID | ✅ (partner is moved automatically if online) | 🔒 locked |
+| **Save chat history** ON/OFF (applies to both) | ✅ | 🔒 follows admin |
+| 🗑️ Clear chat | clears **both** devices | clears only their own device |
+| Invite link | ✅ | hidden |
+
+Admin commands are **digitally signed** (ECDSA) with a key that exists only in the admin's browser. The partner's app ignores anything without a valid signature, so a partner can't fake admin commands. Note: this is a 2-person app with no server. A partner who is technically skilled can always do whatever they want *inside their own browser* (for example, take screenshots or keep copies). They just can't change anything on your side.
+
+If you reset settings or change browser/phone, you get a new admin key. Then create the room again and send a fresh invite.
+
+### Save chat history
+- **OFF (default):** chat lives only in the open tab (`sessionStorage`). Close it and it's gone.
+- **ON:** chat is kept on **each device in the browser** (`localStorage`), and survives closing the app. Still nothing is stored on any server.
+- Turning it OFF deletes the saved copies on both devices. The current open chat stays until it's closed.
+
+### Using it
+- **Enter** sends, **Shift+Enter** adds a new line.
+- Ticks: 🕓 sending → ✓ sent → ✓✓ delivered → blue ✓✓ seen.
+- **Offline delivery:** if your partner is offline when you send, the message waits on your device and is delivered automatically the next time you're both online. Meanwhile they get the ntfy ping. This works as long as your copy still exists: keep the app open, or turn **Save chat history** ON.
+- **iPhone:** browser notifications only work after **Share → Add to Home Screen** and opening the app from that icon. ntfy works regardless.
+
+---
+
+## 5. Turning it into an Android APK / Windows EXE (later, all free)
+
+Do this only once the web version works. Both options just wrap your GitHub Pages URL, so updating the site updates the apps.
+
+### Android `.apk`: PWABuilder (easiest, no coding)
+1. Open <https://www.pwabuilder.com>, paste `https://<you>.github.io/duo-chat/`, and click **Start**.
+2. **Package for stores → Android → Generate package**. Download the zip. It contains a signed `.apk` (install it directly; allow "install unknown apps") and an `.aab` for the Play Store.
+3. Keep the `signing.keystore` + passwords from the zip safe; you need them for updates.
+
+Alternative: **Capacitor** (`npx cap add android`, then build in Android Studio). This gives more control but takes more setup.
+
+### Windows `.exe`
+- **Easiest:** open the site in **Edge or Chrome** → ⋯ menu → **Apps → Install this site as an app**. You get a Start-menu/taskbar app with its own window and notifications. No exe build needed.
+- **PWABuilder → Windows** creates an MSIX installer (Store-ready, or sideload it).
+- **Real `.exe`:** Pake (built on Tauri, about 5 MB):
+  ```bash
+  npm i -g pake-cli
+  pake https://<you>.github.io/duo-chat/ --name DuoChat
+  ```
+  Or with Electron, use `npx electron-forge init duo-chat` and point `mainWindow.loadURL()` at your Pages URL, then run `npm run make`. (Nativefier is discontinued; use Pake instead.)

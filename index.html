@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- interactive-widget=resizes-content: Android Chrome shrinks the layout when the keyboard opens -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#202c33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Duo Chat">
+<meta name="robots" content="noindex, nofollow">
+<title>Duo Chat</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<!-- Supabase JS v2 (Realtime Broadcast + Presence only; no database tables are used) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  /* ================= Theme ================= */
+  :root{
+    --bg:#0b141a; --panel:#111b21; --header:#202c33; --in:#202c33; --out:#005c4b;
+    --text:#e9edef; --muted:#8696a0; --accent:#00a884; --accent2:#53bdeb;
+    --danger:#f15c6d; --border:#2a3942; --input:#2a3942;
+    --app-h:100vh; --app-top:0px;
+  }
+  @supports (height:100dvh){ :root{ --app-h:100dvh; } }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--text);
+    font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; }
+  button{ font:inherit; color:inherit; cursor:pointer; }
+  [hidden]{ display:none !important; }
+
+  /* The app is pinned to the *visual* viewport so the mobile keyboard never hides the composer */
+  #app{ position:fixed; left:0; right:0; top:var(--app-top); height:var(--app-h);
+    display:flex; flex-direction:column; max-width:900px; margin:0 auto; background:var(--panel); }
+  @media (min-width:900px){ #app{ border-left:1px solid var(--border); border-right:1px solid var(--border); } }
+  .screen{ flex:1; display:flex; flex-direction:column; min-height:0; }
+
+  /* ================= Setup screen ================= */
+  #setup{ overflow-y:auto; padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); }
+  .card{ background:var(--header); border-radius:14px; padding:18px; max-width:520px; width:100%; margin:0 auto 14px; }
+  .brand{ display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+  .brand img{ width:44px; height:44px; border-radius:12px; }
+  .brand h1{ font-size:20px; margin:0; }
+  .sub{ color:var(--muted); font-size:13px; margin:0 0 14px; }
+  label{ display:block; font-size:13px; color:var(--muted); margin:12px 0 5px; }
+  label b{ color:var(--text); font-weight:600; }
+  .opt{ font-size:11px; color:var(--muted); border:1px solid var(--border); border-radius:6px; padding:0 5px; margin-left:4px; }
+  input[type=text],input[type=url],input[type=password]{
+    width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--border);
+    background:var(--bg); color:var(--text); font-size:15px; outline:none; }
+  input:focus{ border-color:var(--accent); }
+  .field-row{ display:flex; gap:8px; }
+  .field-row input{ flex:1; min-width:0; }
+  .btn{ border:0; border-radius:10px; padding:11px 14px; background:var(--input); font-weight:600; white-space:nowrap; }
+  .btn.primary{ background:var(--accent); color:#04130f; width:100%; margin-top:18px; font-size:16px; }
+  .btn.ghost{ background:transparent; border:1px solid var(--border); }
+  .btn.danger{ color:var(--danger); background:transparent; border:1px solid #4a2a30; }
+  .btn-line{ display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .btn-line .btn{ flex:1; }
+  .check{ display:flex; gap:10px; align-items:flex-start; margin-top:14px; font-size:13px; color:var(--muted); }
+  .check input{ margin-top:3px; accent-color:var(--accent); width:16px; height:16px; }
+  .hint{ font-size:12px; color:var(--muted); margin-top:5px; }
+  details{ font-size:13px; color:var(--muted); }
+  details summary{ cursor:pointer; color:var(--text); font-weight:600; padding:2px 0; }
+  details ol{ padding-left:18px; margin:8px 0 0; } details li{ margin:5px 0; }
+  code{ background:var(--bg); padding:1px 5px; border-radius:5px; font-size:12px; color:#d1d7db; }
+  .role{ font-size:13px; padding:8px 11px; border-radius:10px; background:#12302a; color:#7ee6c8; }
+  .role.member{ background:#2b2a1d; color:#f7d77b; }
+  .lock{ font-size:11px; color:#f7d77b; margin-left:4px; }
+  .room-box{ margin-top:14px; padding:10px 12px 12px; border:1px solid var(--border); border-radius:12px; }
+  .room-title{ font-size:13px; font-weight:600; }
+  input:disabled{ opacity:.55; cursor:not-allowed; }
+  .hint a{ color:var(--accent2); }
+  .err{ color:var(--danger); font-size:13px; margin-top:10px; white-space:pre-line; }
+
+  /* ================= Chat header ================= */
+  header{ display:flex; align-items:center; gap:10px; background:var(--header);
+    padding:calc(8px + env(safe-area-inset-top)) 8px 8px 8px; min-height:58px; }
+  .avatar{ width:40px; height:40px; border-radius:50%; background:#6b7c85; display:grid; place-items:center;
+    font-weight:700; font-size:17px; flex:none; position:relative; color:#fff; }
+  .avatar .dot{ position:absolute; right:0; bottom:0; width:11px; height:11px; border-radius:50%;
+    background:#667781; border:2px solid var(--header); }
+  .avatar.on .dot{ background:#25d366; }
+  .who{ flex:1; min-width:0; }
+  .who .nm{ font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .who .st{ font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .who .st.green{ color:var(--accent); }
+  .icon-btn{ width:40px; height:40px; border:0; border-radius:50%; background:transparent;
+    display:grid; place-items:center; color:#aebac1; flex:none; }
+  .icon-btn:hover{ background:#ffffff10; } .icon-btn:active{ background:#ffffff1c; }
+  .icon-btn svg{ width:22px; height:22px; fill:currentColor; }
+
+  #conn{ font-size:12.5px; text-align:center; padding:5px 10px; background:#3b3420; color:#f7d77b; }
+  #conn.bad{ background:#3d2227; color:#ffb4bd; }
+
+  /* ================= Messages ================= */
+  #msgs{ flex:1; overflow-y:auto; overscroll-behavior:contain; padding:10px 10px 6px;
+    background-color:var(--bg);
+    background-image:radial-gradient(#ffffff08 1px, transparent 1px); background-size:22px 22px; }
+  .empty{ margin:30px auto; max-width:330px; text-align:center; font-size:13px; color:#d1d7db;
+    background:#182229; border-radius:10px; padding:12px 14px; }
+  .empty b{ color:#ffd279; }
+  .day{ text-align:center; margin:10px 0; }
+  .day span{ background:#182229; color:var(--muted); font-size:12px; padding:5px 12px; border-radius:8px; }
+  .row{ display:flex; margin:2px 0; }
+  .row.mine{ justify-content:flex-end; }
+  .bubble{ max-width:min(78%, 560px); padding:6px 9px 6px; border-radius:10px; background:var(--in);
+    box-shadow:0 1px 1px #0005; position:relative; word-wrap:break-word; overflow-wrap:anywhere; }
+  .row.mine .bubble{ background:var(--out); }
+  .row.first .bubble{ margin-top:6px; }
+  .row.first:not(.mine) .bubble{ border-top-left-radius:2px; }
+  .row.first.mine .bubble{ border-top-right-radius:2px; }
+  .bubble .name{ font-size:12.5px; font-weight:600; color:#ffd279; margin-bottom:1px; }
+  .row.mine .bubble .name{ color:#7ee6c8; }
+  .bubble .text{ white-space:pre-wrap; }
+  .bubble .text a{ color:var(--accent2); }
+  .bubble .meta{ float:right; margin:6px 0 -3px 10px; font-size:11px; color:#ffffff99; display:flex; gap:3px; align-items:center; }
+  .tick{ font-size:12px; letter-spacing:-3px; padding-right:3px; }
+  .tick.seen{ color:var(--accent2); }
+  #typing{ padding:0 14px 4px; font-size:12.5px; color:var(--accent); font-style:italic; background:var(--bg); min-height:0; }
+  #jump{ position:absolute; right:14px; bottom:76px; width:40px; height:40px; border-radius:50%; border:0;
+    background:var(--header); color:var(--text); box-shadow:0 2px 6px #0008; font-size:18px; }
+  .chat-wrap{ position:relative; flex:1; display:flex; flex-direction:column; min-height:0; }
+
+  /* ================= Composer ================= */
+  footer{ display:flex; align-items:flex-end; gap:8px; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); background:var(--panel); }
+  #input{ flex:1; resize:none; border:0; outline:none; border-radius:22px; background:var(--input); color:var(--text);
+    padding:11px 16px; font:inherit; font-size:16px; /* 16px prevents iOS zoom */ max-height:140px; line-height:1.35; }
+  #send{ width:46px; height:46px; border-radius:50%; border:0; background:var(--accent); display:grid; place-items:center; flex:none; }
+  #send svg{ width:22px; height:22px; fill:#04130f; margin-left:2px; }
+  #send:disabled{ opacity:.45; }
+
+  /* ================= Toast ================= */
+  #toast{ position:fixed; left:50%; bottom:calc(90px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+    background:#e9edef; color:#111b21; padding:10px 14px; border-radius:10px; font-size:13.5px;
+    max-width:min(92vw,440px); box-shadow:0 4px 18px #000a; z-index:50; white-space:pre-line; text-align:left; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== SETUP / JOIN SCREEN ===================== -->
+  <section id="setup" class="screen" hidden>
+    <div class="card">
+      <div class="brand"><img src="icon.svg" alt=""><h1>Duo Chat</h1></div>
+      <p class="sub">Private 2-person real-time chat. Nothing is stored on any server — messages live only in this browser tab.</p>
+
+      <form id="setup-form" autocomplete="off" novalidate>
+        <div id="role-badge" class="role"></div>
+
+        <label for="f-name"><b>Your display name</b></label>
+        <input id="f-name" type="text" maxlength="30" placeholder="e.g. Dhruv" required>
+
+        <label for="f-url"><b>Supabase Project URL</b> <span class="lock" hidden>🔒 admin</span></label>
+        <input id="f-url" type="url" inputmode="url" placeholder="https://xxxxxxxx.supabase.co" spellcheck="false" required>
+
+        <label for="f-key"><b>Supabase Anon / Publishable Key</b> <span class="lock" hidden>🔒 admin</span></label>
+        <input id="f-key" type="password" placeholder="eyJhbGci… or sb_publishable_…" spellcheck="false" required>
+
+        <label for="f-room"><b>Shared Room ID</b> <span class="lock" hidden>🔒 admin</span></label>
+        <div class="field-row">
+          <input id="f-room" type="text" placeholder="long random secret" spellcheck="false" required>
+          <button type="button" class="btn" id="gen-room">Generate</button>
+        </div>
+        <div class="hint">Anyone who knows the Room ID (+ your Supabase key) can join, so keep it long and random.</div>
+
+        <!-- Room settings: only the admin can change these; they are pushed to the partner (signed) -->
+        <div class="room-box">
+          <div class="room-title">Room settings <span class="lock" hidden>🔒 controlled by admin</span></div>
+          <label class="check" style="margin-top:8px"><input type="checkbox" id="f-save">
+            <span><b style="color:var(--text)">Save chat history</b> — ON: chat stays on <i>both</i> devices after closing the app (stored only in each browser, never on a server). OFF: chat disappears when the tab/app is closed.</span></label>
+        </div>
+
+        <label for="f-mytopic"><b>My ntfy topic</b> (phone alerts when the app is closed)</label>
+        <div class="field-row">
+          <input id="f-mytopic" type="text" placeholder="auto-generated if empty" spellcheck="false">
+          <button type="button" class="btn" id="gen-topic">Generate</button>
+        </div>
+        <div class="hint" id="ntfy-links"></div>
+
+        <label for="f-partnertopic"><b>Partner's ntfy topic</b> <span class="opt">auto</span></label>
+        <input id="f-partnertopic" type="text" placeholder="filled automatically when your partner connects" spellcheck="false">
+        <div class="hint">When you send a message, their phone gets a generic “New message arrived” push. Message text is never sent to ntfy.</div>
+
+        <label class="check"><input type="checkbox" id="f-smart" checked>
+          <span><b style="color:var(--text)">Smart ping</b> — skip the phone push when your partner already has the chat open on screen (max 1 push per 15 s).</span></label>
+
+        <div id="setup-err" class="err" hidden></div>
+        <button type="submit" class="btn primary" id="join-btn">Save &amp; Join Chat</button>
+        <div class="btn-line">
+          <button type="button" class="btn ghost" id="cancel-btn" hidden>Back to chat</button>
+          <button type="button" class="btn danger" id="reset-btn">Reset saved settings</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>How do we pair up? (2 minutes)</summary>
+        <ol>
+          <li><b>You (admin)</b>: fill everything above (tap <i>Generate</i> for the Room ID) and join. Whoever sets up the room first is the 👑 <b>admin</b>.</li>
+          <li>In the chat, tap the <b>invite</b> icon (👤+). It copies a private link. Send it to your partner privately.</li>
+          <li><b>Partner</b>: open the link, enter a name, tap <i>Save &amp; Join</i>. They join as a <b>member</b>: server, room and room settings are locked for them.</li>
+          <li>ntfy topics are swapped automatically the first time you are both online. Each of you only has to subscribe to your <b>own</b> topic in the ntfy app (links shown under “My ntfy topic”).</li>
+        </ol>
+        <p>Admin powers: change the room / server (partner is moved automatically if online), turn <b>Save chat history</b> on/off for both, and <b>clear the chat for both</b>. Admin commands are cryptographically signed, so a partner can't fake them.</p>
+        <p>If one of you is offline when the other sends, the message is delivered automatically the next time you're both online (as long as the sender still has it: keep the app open, or turn on <i>Save chat history</i>).</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===================== CHAT SCREEN ===================== -->
+  <section id="chat" class="screen" hidden>
+    <header>
+      <button class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.3 7.3 0 0 0-1.7-1L14.4 2.4a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4L9 5.1a7.3 7.3 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.7c0 .2.2.4.5.4h4c.3 0 .5-.2.5-.4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
+      </button>
+      <div class="avatar" id="peer-avatar"><span id="peer-initial">?</span><i class="dot"></i></div>
+      <div class="who">
+        <div class="nm" id="peer-name">Partner</div>
+        <div class="st" id="peer-status">connecting…</div>
+      </div>
+      <button class="icon-btn" id="btn-invite" title="Copy invite link" aria-label="Copy invite link">
+        <svg viewBox="0 0 24 24"><path d="M15 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-test" title="Test notification" aria-label="Test notification">
+        <svg viewBox="0 0 24 24"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-clear" title="Clear chat" aria-label="Clear chat">
+        <svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+      </button>
+    </header>
+    <div id="conn" hidden></div>
+
+    <div class="chat-wrap">
+      <div id="msgs" aria-live="polite">
+        <div class="empty" id="empty">🔒 Messages are <b>not stored anywhere</b>.<br>They exist only in this tab and disappear when you close it or tap 🗑️.</div>
+      </div>
+      <div id="typing" hidden></div>
+      <button id="jump" hidden aria-label="Scroll to latest">↓</button>
+    </div>
+
+    <footer>
+      <textarea id="input" rows="1" placeholder="Message" enterkeyhint="send" autocomplete="off" maxlength="4000"></textarea>
+      <button id="send" aria-label="Send" disabled>
+        <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+      </button>
+    </footer>
+  </section>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   Constants & helpers
+   ===================================================================== */
+const SETTINGS_KEY = 'duochat.settings.v1';     // localStorage: config (survives restarts)
+const HISTORY_PREFIX = 'duochat.history.';       // sessionStorage: chat (dies with the tab)
+const MAX_HISTORY = 500;
+const MAX_TEXT = 4000;
+const STATUS_RANK = { pending:0, sent:1, delivered:2, seen:3 };
+
+const $ = id => document.getElementById(id);
+const randHex = (bytes = 16) => {
+  const a = new Uint8Array(bytes); crypto.getRandomValues(a);
+  return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+};
+const pageUrl = () => location.href.split('#')[0].split('?')[0];
+const hhmm = ts => new Date(ts).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', hour12:false });
+const dayLabel = ts => {
+  const d = new Date(ts), now = new Date();
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return 'Today';
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString([], { day:'numeric', month:'short', year:'numeric' });
+};
+// URL-safe base64 for the invite link (unicode-safe)
+const b64enc = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64dec = s => decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
+
+/* =====================================================================
+   State
+   ===================================================================== */
+const myId = randHex(8);          // unique per page load → presence key & message author id
+let S = loadSettings();           // { name, url, key, room, myTopic, partnerTopic, smartPing }
+let msgs = [];                    // [{ id, from, name, text, ts, mine, status }]
+let sb = null, sbFor = '';        // Supabase client and the url|key it was built for
+let channel = null, joined = false, connGen = 0;
+let retryTimer = null, retryDelay = 1000;
+const inflight = new Set();       // message ids currently being sent
+const unseen = new Set();         // received ids not yet reported as "seen"
+let peer = { online:false, visible:false, name:'', lastSeen:0, typing:false };
+let typingHideTimer = null, lastTypingSent = 0;
+let unread = 0, lastPing = 0, hiddenSince = 0;
+
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+    if (!s || !s.url || !s.room) return null;
+    if (!s.role) s.role = 'admin';               // settings from older versions = room creator
+    return s;
+  } catch { return null; }
+}
+function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(S)); }
+const historyKey = () => HISTORY_PREFIX + (S ? S.room : '');
+const isAdmin = () => !!S && S.role !== 'member';
+
+/* =====================================================================
+   Room config (controlled by the admin): { saveChat, v }
+   ===================================================================== */
+let cfg = { saveChat:false, v:0 };
+const cfgKey = () => 'duochat.cfg.' + S.room;
+function loadCfg() {
+  try { cfg = Object.assign({ saveChat:false, v:0 }, JSON.parse(localStorage.getItem(cfgKey())) || {}); }
+  catch { cfg = { saveChat:false, v:0 }; }
+}
+function saveCfg() { localStorage.setItem(cfgKey(), JSON.stringify(cfg)); }
+
+/* =====================================================================
+   Admin signatures (ECDSA P-256 via WebCrypto)
+   The admin's browser holds a private key; the public half travels in the
+   invite link. The partner only obeys admin commands with a valid signature.
+   ===================================================================== */
+const ADMIN_KEY = 'duochat.adminkey.v1';
+const ECDSA = { name:'ECDSA', namedCurve:'P-256' }, SIGN = { name:'ECDSA', hash:'SHA-256' };
+const bufToB64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64uToBuf = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
+function storedAdminKeys() { try { return JSON.parse(localStorage.getItem(ADMIN_KEY)); } catch { return null; } }
+async function getAdminKeys() {
+  let k = storedAdminKeys();
+  if (!k) {
+    const kp = await crypto.subtle.generateKey(ECDSA, true, ['sign', 'verify']);
+    k = { priv: await crypto.subtle.exportKey('jwk', kp.privateKey), pub: await crypto.subtle.exportKey('jwk', kp.publicKey) };
+    localStorage.setItem(ADMIN_KEY, JSON.stringify(k));
+  }
+  return k;
+}
+async function signCmd(cmd) {
+  const k = await getAdminKeys();
+  const key = await crypto.subtle.importKey('jwk', k.priv, ECDSA, false, ['sign']);
+  const data = JSON.stringify(cmd);
+  const sig = await crypto.subtle.sign(SIGN, key, new TextEncoder().encode(data));
+  return { cmd: data, sig: bufToB64u(sig) };
+}
+async function verifyCmd(p) {
+  if (!S || !S.adminPub || !p || typeof p.cmd !== 'string' || typeof p.sig !== 'string') return null;
+  try {
+    const key = await crypto.subtle.importKey('jwk', { kty:'EC', crv:'P-256', x:S.adminPub.x, y:S.adminPub.y, ext:true }, ECDSA, false, ['verify']);
+    const ok = await crypto.subtle.verify(SIGN, key, b64uToBuf(p.sig), new TextEncoder().encode(p.cmd));
+    return ok ? JSON.parse(p.cmd) : null;
+  } catch { return null; }
+}
+
+// Admin → partner commands: config (save chat on/off), clear (wipe both), move (new room/server)
+async function sendAdmin(t, data, v = Date.now()) {
+  if (!isAdmin()) return null;
+  const signed = await signCmd({ t, room:S.room, v, data });
+  if (t === 'clear') localStorage.setItem('duochat.admincmd.clear.' + S.room, JSON.stringify(signed)); // re-sent if partner was offline
+  return await bcast('admin', signed);
+}
+async function sendConfig() {
+  if (!isAdmin()) return;
+  if (!cfg.v) { cfg.v = Date.now(); saveCfg(); }
+  await sendAdmin('config', { saveChat: cfg.saveChat }, cfg.v);
+}
+// Called when the partner comes online: make sure they have the latest admin state
+async function syncAdminState() {
+  if (!isAdmin()) return;
+  await sendConfig();
+  const clear = localStorage.getItem('duochat.admincmd.clear.' + S.room);
+  if (clear) { try { await bcast('admin', JSON.parse(clear)); } catch {} }
+}
+
+async function onAdmin(p) {
+  if (isAdmin()) return;                                  // admins don't take orders
+  const cmd = await verifyCmd(p);
+  if (!cmd || cmd.room !== S.room || typeof cmd.v !== 'number') return;
+  const lastKey = 'duochat.lastv.' + S.room + '.' + cmd.t;
+  if (cmd.v <= (+localStorage.getItem(lastKey) || 0)) return; // replay protection
+  localStorage.setItem(lastKey, String(cmd.v));
+  const d = cmd.data || {};
+  if (cmd.t === 'config') {
+    const changed = !!d.saveChat !== cfg.saveChat;
+    applySaveMode(!!d.saveChat); cfg.v = cmd.v; saveCfg();
+    if (changed) toast(d.saveChat ? '💾 Admin turned ON chat saving' : '🔒 Admin turned OFF chat saving — chat disappears when closed');
+  } else if (cmd.t === 'clear') {
+    clearUpTo(cmd.v); toast('🧹 Admin cleared the chat');
+  } else if (cmd.t === 'move' && d.url && d.key && d.room) {
+    S = Object.assign({}, S, { url:String(d.url), key:String(d.key), room:String(d.room) });
+    saveSettings(); loadCfg(); loadHistory();
+    peer = { online:false, visible:false, name:peer.name, lastSeen:0, typing:false };
+    toast('🔀 Admin moved the chat to a new room'); connect();
+  }
+}
+
+/* =====================================================================
+   Chat history: sessionStorage (save OFF) or localStorage (save ON)
+   ===================================================================== */
+const store = () => (cfg.saveChat ? localStorage : sessionStorage);
+function loadHistory() {
+  try { msgs = JSON.parse(store().getItem(historyKey())) || []; } catch { msgs = []; }
+  if (!cfg.saveChat) localStorage.removeItem(historyKey());
+  renderAll();
+}
+function saveHistory() {
+  if (msgs.length > MAX_HISTORY) msgs = msgs.slice(-MAX_HISTORY);
+  try { store().setItem(historyKey(), JSON.stringify(msgs)); } catch {}
+}
+function applySaveMode(on) {
+  cfg.saveChat = on; saveCfg();
+  if (on) { sessionStorage.removeItem(historyKey()); }
+  else    { localStorage.removeItem(historyKey()); }
+  saveHistory(); updateEmptyText();
+}
+function clearUpTo(ts) {
+  msgs = msgs.filter(m => m.ts > ts); unseen.clear();
+  saveHistory(); renderAll();
+}
+function updateEmptyText() {
+  $('empty').innerHTML = cfg.saveChat
+    ? '💾 <b>Chat saving is ON</b> (set by admin).<br>Messages stay on both devices — only in the browser, never on a server.'
+    : '🔒 Messages are <b>not stored anywhere</b>.<br>They exist only in this tab and disappear when you close it or tap 🗑️.';
+}
+
+/* =====================================================================
+   Toast
+   ===================================================================== */
+let toastTimer;
+function toast(text, ms = 2600) {
+  const t = $('toast'); t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, ms);
+}
+$('toast').onclick = () => $('toast').hidden = true;
+
+/* =====================================================================
+   Mobile viewport: keep the app exactly the size of the visible area
+   (handles iOS/Android on-screen keyboard)
+   ===================================================================== */
+function fitViewport() {
+  const vv = window.visualViewport;
+  const root = document.documentElement.style;
+  if (vv) { root.setProperty('--app-h', vv.height + 'px'); root.setProperty('--app-top', vv.offsetTop + 'px'); }
+}
+if (window.visualViewport) {
+  const onVV = () => { const stick = nearBottom(); fitViewport(); if (stick) scrollToBottom(); };
+  visualViewport.addEventListener('resize', onVV);
+  visualViewport.addEventListener('scroll', fitViewport);
+}
+fitViewport();
+
+/* =====================================================================
+   Screens
+   ===================================================================== */
+let formCtx = { role:'admin', adminPub:null };   // role of the person filling the form
+function showSetup(prefill, editing) {
+  const v = prefill || S || {};
+  formCtx = { role: v.role || 'admin', adminPub: v.adminPub || null };
+  const member = formCtx.role === 'member';
+  $('f-name').value = v.name || '';
+  $('f-url').value = v.url || '';
+  $('f-key').value = v.key || '';
+  $('f-room').value = v.room || '';
+  $('f-mytopic').value = v.myTopic || '';
+  $('f-partnertopic').value = v.partnerTopic || '';
+  $('f-smart').checked = v.smartPing !== false;
+  // Save-chat toggle shows the room's current setting
+  let save = false;
+  if (S && v.room === S.room) save = cfg.saveChat;
+  else { try { save = !!(JSON.parse(localStorage.getItem('duochat.cfg.' + v.room)) || {}).saveChat; } catch {} }
+  $('f-save').checked = save;
+  // Lock admin-only fields for members
+  ['f-url', 'f-key', 'f-room', 'gen-room', 'f-save'].forEach(id => $(id).disabled = member);
+  document.querySelectorAll('.lock').forEach(el => el.hidden = !member);
+  const badge = $('role-badge');
+  badge.className = 'role' + (member ? ' member' : '');
+  badge.textContent = member
+    ? '👤 You are a member — server, room and room settings are controlled by the admin.'
+    : '👑 You are the admin — you control the room and its settings.';
+  renderNtfyLinks();
+  $('cancel-btn').hidden = !editing;
+  $('setup-err').hidden = true;
+  $('chat').hidden = true; $('setup').hidden = false;
+  $('setup').scrollTop = 0;
+}
+function showChat() {
+  $('setup').hidden = true; $('chat').hidden = false;
+  $('btn-invite').hidden = !isAdmin();
+  $('btn-clear').title = isAdmin() ? 'Clear chat for both' : 'Clear chat on this device';
+  updateEmptyText(); renderPeer(); scrollToBottom();
+}
+
+// Subscribe helpers for the ntfy phone app / web app
+function renderNtfyLinks() {
+  const el = $('ntfy-links'); const t = cleanTopic($('f-mytopic').value);
+  el.replaceChildren();
+  if (!t || /^https?:/i.test(t)) { el.textContent = 'Install the free ntfy app on your phone, then subscribe to this topic. Leave empty to auto-generate one.'; return; }
+  el.append('Subscribe to this topic in ntfy: ');
+  const a1 = document.createElement('a'); a1.href = 'ntfy://ntfy.sh/' + encodeURIComponent(t); a1.textContent = 'Open in ntfy app (Android)';
+  const a2 = document.createElement('a'); a2.href = 'https://ntfy.sh/' + encodeURIComponent(t); a2.target = '_blank'; a2.rel = 'noopener'; a2.textContent = 'ntfy web (desktop/iPhone)';
+  el.append(a1, ' · ', a2);
+}
+$('f-mytopic').addEventListener('input', renderNtfyLinks);
+
+$('gen-room').onclick = () => { $('f-room').value = 'room-' + randHex(12); };
+$('gen-topic').onclick = () => { $('f-mytopic').value = 'duochat-' + randHex(10); renderNtfyLinks(); };
+$('cancel-btn').onclick = () => showChat();
+$('reset-btn').onclick = async () => {
+  if (!confirm('Remove saved settings (URL, key, room, topics, saved chat) from this browser?')) return;
+  if (S) { sessionStorage.removeItem(historyKey()); localStorage.removeItem(historyKey()); }
+  localStorage.removeItem(SETTINGS_KEY);
+  S = null; msgs = []; renderAll();
+  await disconnect();
+  showSetup({}, false);
+  toast('Saved settings removed.');
+};
+
+$('setup-form').onsubmit = async e => {
+  e.preventDefault();
+  const member = formCtx.role === 'member';
+  const n = {
+    name: $('f-name').value.trim(),
+    url: $('f-url').value.trim().replace(/\/+$/, ''),
+    key: $('f-key').value.trim(),
+    room: $('f-room').value.trim(),
+    myTopic: cleanTopic($('f-mytopic').value) || ('duochat-' + randHex(10)),
+    partnerTopic: cleanTopic($('f-partnertopic').value),
+    smartPing: $('f-smart').checked,
+    role: formCtx.role,
+    adminPub: member ? formCtx.adminPub : null,
+  };
+  const errs = [];
+  if (!n.name) errs.push('• Enter your display name.');
+  if (!/^https:\/\/[^\s/]+/.test(n.url)) errs.push('• Supabase URL must look like https://xxxx.supabase.co');
+  if (n.key.length < 20) errs.push('• Paste the full Supabase anon / publishable key.');
+  if (n.room.length < 6) errs.push('• Room ID should be at least 6 characters (tap Generate).');
+  if (n.myTopic === n.partnerTopic) errs.push('• “My topic” and “Partner topic” must be different.');
+  if (errs.length) { $('setup-err').textContent = errs.join('\n'); $('setup-err').hidden = false; return; }
+
+  const old = S;
+  const roomChanged = !old || old.room !== n.room;
+  const serverChanged = !old || old.url !== n.url || old.key !== n.key;
+
+  // Admin moves to a new room/server → tell the partner (signed) so they follow automatically
+  if (!member && old && old.role !== 'member' && (roomChanged || serverChanged) && joined) {
+    if (peer.online) { await sendAdmin('move', { url:n.url, key:n.key, room:n.room }); toast('🔀 Partner is being moved to the new room.'); }
+    else toast('Partner is offline — send them a new invite link (👤+).', 5000);
+  }
+
+  S = n; saveSettings();
+  if (!member) await getAdminKeys();       // make sure the admin key exists before inviting
+
+  unlockAudio();                            // user gesture → unlock sound + ask for notifications
+  if ('Notification' in window && Notification.permission === 'default') {
+    try { await Notification.requestPermission(); } catch {}
+  }
+
+  if (roomChanged) {
+    peer = { online:false, visible:false, name: localStorage.getItem('duochat.peer.' + S.room) || '', lastSeen:0, typing:false };
+    loadCfg(); loadHistory();
+  }
+  let configChanged = false;
+  if (!member) {
+    const want = $('f-save').checked;
+    if (want !== cfg.saveChat || !cfg.v) { applySaveMode(want); cfg.v = Date.now(); saveCfg(); configChanged = true; }
+  }
+  showChat();
+  if (roomChanged || serverChanged || !channel) connect();
+  else { trackMe(); if (configChanged) sendConfig(); }
+};
+
+// Accepts "mytopic" or a full URL like https://ntfy.sh/mytopic (also self-hosted servers)
+function cleanTopic(v) { return (v || '').trim().replace(/\s+/g, ''); }
+
+/* =====================================================================
+   Rendering
+   ===================================================================== */
+const listEl = $('msgs');
+const nodeById = new Map();
+
+function nearBottom() { return listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 120; }
+function scrollToBottom() { listEl.scrollTop = listEl.scrollHeight; $('jump').hidden = true; }
+listEl.addEventListener('scroll', () => { if (nearBottom()) $('jump').hidden = true; }, { passive:true });
+$('jump').onclick = scrollToBottom;
+
+function renderAll() {
+  nodeById.clear();
+  listEl.replaceChildren($('empty') || makeEmpty());
+  msgs.forEach((m, i) => appendNode(m, msgs[i - 1]));
+  $('empty').hidden = msgs.length > 0;
+  scrollToBottom();
+}
+function makeEmpty() { const d = document.createElement('div'); d.id = 'empty'; d.className = 'empty'; return d; }
+
+// Turn plain text into text nodes + safe <a> links (never uses innerHTML → no XSS)
+function linkify(el, text) {
+  const re = /(https?:\/\/[^\s<>"']+)/g; let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) el.append(text.slice(last, m.index));
+    const a = document.createElement('a'); a.href = m[1]; a.textContent = m[1];
+    a.target = '_blank'; a.rel = 'noopener noreferrer'; el.append(a);
+    last = m.index + m[1].length;
+  }
+  if (last < text.length) el.append(text.slice(last));
+}
+
+function appendNode(m, prev) {
+  if (!prev || new Date(prev.ts).toDateString() !== new Date(m.ts).toDateString()) {
+    const d = document.createElement('div'); d.className = 'day';
+    const s = document.createElement('span'); s.textContent = dayLabel(m.ts); d.append(s); listEl.append(d);
+  }
+  const first = !prev || prev.mine !== m.mine || m.ts - prev.ts > 5 * 60e3 ||
+                new Date(prev.ts).toDateString() !== new Date(m.ts).toDateString();
+  const row = document.createElement('div');
+  row.className = 'row' + (m.mine ? ' mine' : '') + (first ? ' first' : '');
+  const b = document.createElement('div'); b.className = 'bubble';
+  if (first) { const n = document.createElement('div'); n.className = 'name'; n.textContent = m.mine ? (m.name || 'You') : (m.name || 'Partner'); b.append(n); }
+  const t = document.createElement('div'); t.className = 'text';
+  const meta = document.createElement('span'); meta.className = 'meta';
+  const time = document.createElement('span'); time.textContent = hhmm(m.ts); meta.append(time);
+  if (m.mine) { const tk = document.createElement('span'); tk.className = 'tick'; meta.append(tk); }
+  linkify(t, m.text); t.append(meta); b.append(t); row.append(b); listEl.append(row);
+  nodeById.set(m.id, row);
+  if (m.mine) paintTick(m);
+}
+
+function paintTick(m) {
+  const row = nodeById.get(m.id); if (!row) return;
+  const tk = row.querySelector('.tick'); if (!tk) return;
+  const map = { pending:['🕓','Sending…'], sent:['✓','Sent'], delivered:['✓✓','Delivered'], seen:['✓✓','Seen'] };
+  const [sym, title] = map[m.status] || map.pending;
+  tk.textContent = sym; tk.title = title; tk.classList.toggle('seen', m.status === 'seen');
+}
+
+function addMessage(m) {
+  const stick = m.mine || nearBottom();
+  const last = msgs[msgs.length - 1];
+  msgs.push(m);
+  if (last && m.ts < last.ts) {            // late delivery of an older message → keep time order
+    msgs.sort((a, b) => a.ts - b.ts); saveHistory(); renderAll();
+    if (!stick) listEl.scrollTop = listEl.scrollHeight; return;
+  }
+  saveHistory();
+  $('empty').hidden = true;
+  appendNode(m, msgs[msgs.length - 2]);
+  if (stick) scrollToBottom(); else $('jump').hidden = false;
+}
+
+function setStatus(id, status) {
+  const m = msgs.find(x => x.id === id && x.mine);
+  if (!m || STATUS_RANK[status] <= STATUS_RANK[m.status]) return;
+  m.status = status; saveHistory(); paintTick(m);
+}
+
+function renderPeer() {
+  const name = peer.name || 'Partner';
+  $('peer-name').textContent = name;
+  $('peer-initial').textContent = name.trim().charAt(0).toUpperCase() || '?';
+  $('peer-avatar').classList.toggle('on', joined && peer.online);
+  const st = $('peer-status');
+  let text, green = false;
+  if (!S) text = '';
+  else if (!joined) text = navigator.onLine ? 'connecting…' : 'you are offline';
+  else if (peer.typing) { text = 'typing…'; green = true; }
+  else if (peer.online) { text = peer.visible ? 'online' : 'online (app in background)'; green = peer.visible; }
+  else if (peer.lastSeen) text = 'last seen ' + dayLabel(peer.lastSeen).replace('Today', 'today') + ' at ' + hhmm(peer.lastSeen);
+  else text = 'offline';
+  st.textContent = text; st.classList.toggle('green', green);
+  $('typing').hidden = true; // header already shows typing
+}
+
+function setConn(state, detail) {
+  const el = $('conn');
+  el.classList.toggle('bad', state === 'error' || state === 'offline');
+  if (state === 'online') { el.hidden = true; }
+  else {
+    el.hidden = false;
+    el.textContent = {
+      connecting: 'Connecting…',
+      reconnecting: 'Connection lost — reconnecting…',
+      offline: 'You are offline — messages will be sent when you reconnect',
+      error: 'Can’t connect' + (detail ? ': ' + detail : '') + ' — check URL / key in ⚙️ settings. Retrying…',
+    }[state] || state;
+  }
+  renderPeer();
+}
+
+/* =====================================================================
+   Supabase Realtime: Broadcast (messages, typing, receipts) + Presence
+   ===================================================================== */
+function ensureClient() {
+  const sig = S.url + '|' + S.key;
+  if (sb && sbFor === sig) return sb;
+  if (sb) { try { sb.removeAllChannels(); } catch {} }
+  sb = supabase.createClient(S.url, S.key, {
+    auth: { persistSession:false, autoRefreshToken:false, detectSessionInUrl:false },
+    realtime: { params: { eventsPerSecond: 20 } },
+  });
+  sbFor = sig;
+  return sb;
+}
+
+async function disconnect() {
+  connGen++; clearTimeout(retryTimer); retryTimer = null;
+  joined = false; channel = null;
+  if (sb) { try { await sb.removeAllChannels(); } catch {} }
+}
+
+async function connect() {
+  if (!S) return;
+  const gen = ++connGen;
+  clearTimeout(retryTimer); retryTimer = null;
+  joined = false; peer.online = false; peer.typing = false;
+
+  if (typeof supabase === 'undefined') { setConn('error', 'Supabase library failed to load'); scheduleRetry(); return; }
+  let client;
+  try { client = ensureClient(); } catch (err) { setConn('error', err.message); return; }
+
+  // Remove any old channel first (supabase-js reuses channels with the same topic)
+  channel = null;
+  try { await client.removeAllChannels(); } catch {}
+  if (gen !== connGen) return;
+
+  if (!navigator.onLine) { setConn('offline'); return; }
+  setConn(retryDelay > 1000 ? 'reconnecting' : 'connecting');
+
+  const ch = client.channel('duochat:' + S.room, {
+    config: { broadcast: { self:false, ack:true }, presence: { key: myId } },
+  });
+  channel = ch;
+  const live = () => channel === ch;
+
+  ch.on('broadcast', { event:'msg' },    ({ payload }) => live() && onMessage(payload))
+    .on('broadcast', { event:'typing' }, ({ payload }) => live() && onTyping(payload))
+    .on('broadcast', { event:'ack' },    ({ payload }) => live() && onAck(payload))
+    .on('broadcast', { event:'admin' },  ({ payload }) => live() && onAdmin(payload))
+    .on('presence',  { event:'sync' },   () => live() && onPresence())
+    .subscribe(async (status, err) => {
+      if (!live()) return;
+      if (status === 'SUBSCRIBED') {
+        joined = true; retryDelay = 1000; setConn('online');
+        await trackMe();
+        flushOutbox(); sendSeen();
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        joined = false; peer.online = false;
+        const detail = err && err.message ? err.message : (status === 'TIMED_OUT' ? 'timed out' : '');
+        setConn(!navigator.onLine ? 'offline' : (status === 'CHANNEL_ERROR' && detail ? 'error' : 'reconnecting'), detail);
+        scheduleRetry();
+      }
+    });
+}
+
+function scheduleRetry() {
+  if (retryTimer) return;
+  retryTimer = setTimeout(() => { retryTimer = null; connect(); }, retryDelay);
+  retryDelay = Math.min(retryDelay * 2, 30000);
+}
+
+async function trackMe() {
+  if (!joined || !channel) return;
+  try { await channel.track({ name: S.name, visible: !document.hidden, at: Date.now(), topic: S.myTopic || '', role: S.role }); } catch {}
+}
+
+async function bcast(event, payload) {
+  if (!joined || !channel) return 'not-joined';
+  try { return await channel.send({ type:'broadcast', event, payload }); } catch { return 'error'; }
+}
+
+/* ---------- Presence ---------- */
+function onPresence() {
+  const state = channel.presenceState();
+  const others = [];
+  for (const [key, metas] of Object.entries(state)) if (key !== myId) others.push(...metas);
+  const wasOnline = peer.online;
+  peer.online = others.length > 0;
+  peer.visible = others.some(p => p.visible);
+  const nm = others.find(p => p.name)?.name;
+  if (nm && nm !== peer.name) { peer.name = nm; localStorage.setItem('duochat.peer.' + S.room, nm); }
+  // Automatic ntfy topic swap: whatever topic the partner announces becomes "Partner's ntfy topic"
+  const topic = others.find(p => p.topic)?.topic;
+  if (topic && topic !== S.partnerTopic && topic !== S.myTopic) { S.partnerTopic = String(topic).slice(0, 200); saveSettings(); }
+  if (wasOnline && !peer.online) { peer.lastSeen = Date.now(); peer.typing = false; }
+  if (!wasOnline && peer.online) {
+    // Partner just came online: re-send everything they may have missed (they de-duplicate)
+    msgs.filter(m => m.mine && (m.status === 'pending' || m.status === 'sent')).forEach(deliver);
+    syncAdminState();
+  }
+  renderPeer();
+}
+
+/* ---------- Incoming ---------- */
+function onMessage(p) {
+  if (!p || typeof p.id !== 'string' || typeof p.text !== 'string' || p.from === myId) return;
+  // De-duplicate (resends after reconnect), but always re-acknowledge
+  if (!msgs.some(m => m.id === p.id)) {
+    addMessage({
+      id: p.id.slice(0, 64), from: String(p.from || ''), name: String(p.name || 'Partner').slice(0, 30),
+      text: p.text.slice(0, MAX_TEXT), ts: Number(p.ts) || Date.now(), mine:false,
+    });
+    peer.typing = false; clearTimeout(typingHideTimer); renderPeer();
+    if (document.hidden) {
+      unseen.add(p.id); unread++; updateTitle();
+      chime();
+      notify(p.name || 'New message', p.text.length > 120 ? p.text.slice(0, 117) + '…' : p.text);
+    }
+  }
+  const seen = !document.hidden;
+  bcast('ack', { ids: [p.id], seen });
+}
+
+function onAck(p) {
+  if (!p || !Array.isArray(p.ids)) return;
+  p.ids.forEach(id => setStatus(id, p.seen ? 'seen' : 'delivered'));
+}
+
+function onTyping(p) {
+  if (!p) return;
+  clearTimeout(typingHideTimer);
+  peer.typing = !!p.typing;
+  if (p.name && p.name !== peer.name) peer.name = p.name;
+  if (peer.typing) typingHideTimer = setTimeout(() => { peer.typing = false; renderPeer(); }, 4000);
+  renderPeer();
+}
+
+function sendSeen() {
+  if (document.hidden || !unseen.size || !joined) return;
+  const ids = [...unseen]; unseen.clear();
+  bcast('ack', { ids, seen:true });
+}
+
+/* ---------- Outgoing ---------- */
+async function deliver(m) {
+  if (inflight.has(m.id) || !joined) return;
+  inflight.add(m.id);
+  const res = await bcast('msg', { id:m.id, from:m.from, name:m.name, text:m.text, ts:m.ts });
+  inflight.delete(m.id);
+  if (res === 'ok') setStatus(m.id, 'sent');
+}
+function flushOutbox() {
+  msgs.filter(m => m.mine && m.status === 'pending').forEach(deliver);
+}
+
+function sendCurrent() {
+  const input = $('input');
+  const text = input.value.replace(/\s+$/, '').replace(/^\s*\n/, '');
+  if (!text.trim() || !S) return;
+  const m = { id: randHex(10), from: myId, name: S.name, text: text.slice(0, MAX_TEXT), ts: Date.now(), mine:true, status:'pending' };
+  addMessage(m);
+  input.value = ''; autosize(); stopTyping();
+  deliver(m);
+  pingPartner();
+  input.focus();
+}
+
+/* ---------- Typing indicator ---------- */
+function stopTyping() {
+  if (lastTypingSent) { lastTypingSent = 0; bcast('typing', { name:S.name, typing:false }); }
+}
+const inputEl = $('input');
+function autosize() {
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + 'px';
+  $('send').disabled = !inputEl.value.trim();
+}
+inputEl.addEventListener('input', () => {
+  autosize();
+  if (!inputEl.value.trim()) { stopTyping(); return; }
+  const now = Date.now();
+  if (now - lastTypingSent > 2500) { lastTypingSent = now; bcast('typing', { name:S.name, typing:true }); }
+});
+inputEl.addEventListener('keydown', e => {
+  // Enter = send, Shift+Enter = new line (ignore while an IME is composing)
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendCurrent(); }
+});
+inputEl.addEventListener('blur', () => setTimeout(stopTyping, 300));
+inputEl.addEventListener('focus', () => setTimeout(scrollToBottom, 250));
+$('send').addEventListener('mousedown', e => e.preventDefault()); // keep keyboard open
+$('send').addEventListener('click', sendCurrent);
+
+/* =====================================================================
+   Notifications: browser Notification API + Web Audio chime + ntfy.sh
+   ===================================================================== */
+let actx = null;
+function unlockAudio() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+  } catch {}
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive:true }));
+
+function chime() {
+  if (!actx) return;
+  try {
+    if (actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime + 0.02;
+    [[784, 0], [1175, 0.13]].forEach(([freq, delay]) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t + delay);
+      g.gain.exponentialRampToValueAtTime(0.16, t + delay + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + delay + 0.4);
+      o.connect(g).connect(actx.destination);
+      o.start(t + delay); o.stop(t + delay + 0.45);
+    });
+  } catch {}
+}
+
+// Uses the service worker when available (required on Android Chrome), falls back to new Notification()
+async function notify(title, body) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+  const opts = { body, icon:'icon-192.png', badge:'icon-192.png', tag:'duochat-msg', renotify:true };
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (reg) { await reg.showNotification(title, opts); return true; }
+  } catch {}
+  try {
+    const n = new Notification(title, opts);
+    n.onclick = () => { window.focus(); n.close(); };
+    return true;
+  } catch { return false; }
+}
+
+// ntfy: topic can be "mytopic" (ntfy.sh) or a full URL "https://my-ntfy.example/mytopic".
+// Sent as a JSON body with text/plain content-type → a "simple" CORS request, no preflight.
+// PRIVACY: only a generic text is ever sent — never the chat message.
+async function postNtfy(topicOrUrl, title, message) {
+  let server = 'https://ntfy.sh', topic = topicOrUrl;
+  if (/^https?:\/\//i.test(topicOrUrl)) {
+    try { const u = new URL(topicOrUrl); server = u.origin; topic = u.pathname.replace(/^\/+|\/+$/g, ''); } catch { return false; }
+  }
+  if (!topic) return false;
+  try {
+    const r = await fetch(server + '/', {
+      method:'POST',
+      body: JSON.stringify({ topic, title, message, click: pageUrl(), tags:['speech_balloon'], priority:4 }),
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
+function pingPartner() {
+  if (!S || !S.partnerTopic) return;
+  if (S.smartPing && joined && peer.online && peer.visible) return; // partner is looking at the chat already
+  if (Date.now() - lastPing < 15000) return;                        // anti-spam
+  lastPing = Date.now();
+  postNtfy(S.partnerTopic, 'Duo Chat', 'New message arrived');
+}
+
+async function testNotifications() {
+  unlockAudio(); chime();
+  const lines = [];
+  if (!('Notification' in window)) {
+    lines.push('• Browser notifications not supported here (iPhone: “Add to Home Screen” first, then open from the icon).');
+  } else {
+    let perm = Notification.permission;
+    if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch {} }
+    if (perm === 'granted') {
+      const ok = await notify('Duo Chat', '🔔 Test notification — browser alerts work!');
+      lines.push(ok ? '• Browser notification: sent ✅' : '• Browser notification: could not be shown ❌');
+    } else lines.push('• Browser notifications are blocked ❌ — allow them in the site settings (🔒 in the address bar).');
+  }
+  if (S.myTopic) {
+    const ok = await postNtfy(S.myTopic, 'Duo Chat test', 'ntfy is working ✅');
+    lines.push(ok ? '• ntfy: test push sent to YOUR topic ✅ — check your phone' : '• ntfy: request failed ❌ (check topic / internet)');
+  } else lines.push('• ntfy: “My ntfy topic” is empty — add it in ⚙️ to test phone pushes.');
+  if (!S.partnerTopic) lines.push('• Partner\'s ntfy topic is empty — their phone won\'t be pinged.');
+  lines.push('• Sound: you should have heard a chime 🎵');
+  toast(lines.join('\n'), 7000);
+}
+
+function updateTitle() { document.title = unread ? `(${unread}) Duo Chat` : 'Duo Chat'; }
+
+/* =====================================================================
+   Header buttons
+   ===================================================================== */
+$('btn-settings').onclick = () => showSetup(S, true);
+$('btn-test').onclick = testNotifications;
+$('btn-clear').onclick = async () => {
+  if (isAdmin()) {
+    if (!confirm('Clear the chat for BOTH of you?')) return;
+    const now = Date.now();
+    clearUpTo(now);
+    await sendAdmin('clear', {}, now);
+    toast(joined && peer.online ? 'Chat cleared for both 🧹' : 'Chat cleared 🧹\nPartner is offline — their copy is cleared as soon as they come online.', 4000);
+  } else {
+    if (!msgs.length) { toast('Chat is already empty.'); return; }
+    if (!confirm('Clear this chat on THIS device only?')) return;
+    clearUpTo(Date.now());
+    toast('Chat cleared on this device 🧹');
+  }
+};
+$('btn-invite').onclick = async () => {
+  if (!isAdmin()) return;
+  const pub = (await getAdminKeys()).pub;
+  const link = pageUrl() + '#invite=' + b64enc(JSON.stringify({ u:S.url, k:S.key, r:S.room, t:S.myTopic || '', a:{ x:pub.x, y:pub.y } }));
+  try { await navigator.clipboard.writeText(link); toast('Invite link copied 📋\nSend it to your partner PRIVATELY — it contains your room ID and key.', 5000); }
+  catch { prompt('Copy this invite link and send it privately:', link); }
+};
+
+/* =====================================================================
+   Lifecycle: visibility, network, watchdog
+   ===================================================================== */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenSince = Date.now(); stopTyping(); trackMe(); return; }
+  unread = 0; updateTitle();
+  if (!S || $('chat').hidden) return;
+  // After a long sleep (mobile), sockets are often silently dead → force a fresh connection
+  if (!joined || (hiddenSince && Date.now() - hiddenSince > 3 * 60e3)) { retryDelay = 1000; connect(); }
+  else { trackMe(); sendSeen(); flushOutbox(); }
+  hiddenSince = 0;
+});
+window.addEventListener('online', () => { if (S) { retryDelay = 1000; connect(); } });
+window.addEventListener('offline', () => { if (S) { joined = false; setConn('offline'); } });
+setInterval(() => {                     // watchdog: retry pending messages / dead connections
+  if (!S || $('chat').hidden) return;
+  if (!joined && !retryTimer && navigator.onLine) connect();
+  else if (joined) flushOutbox();
+}, 15000);
+
+/* =====================================================================
+   Service worker (PWA: installable + notifications on Android)
+   ===================================================================== */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW registration failed', err));
+}
+
+/* =====================================================================
+   Boot: invite link? saved settings? → setup or chat
+   ===================================================================== */
+function handleInvite() {
+  const m = location.hash.match(/invite=([A-Za-z0-9_-]+)/);
+  if (!m) return false;
+  history.replaceState(null, '', pageUrl()); // remove secrets from the address bar
+  try {
+    const inv = JSON.parse(b64dec(m[1]));
+    const mine = storedAdminKeys();
+    const ownLink = inv.a && mine && mine.pub.x === inv.a.x && mine.pub.y === inv.a.y;
+    const pre = Object.assign({}, S || {}, { url:inv.u, key:inv.k, room:inv.r });
+    if (ownLink) { pre.role = 'admin'; pre.adminPub = null; }     // admin opened their own link
+    else { pre.role = 'member'; pre.adminPub = inv.a ? { x:String(inv.a.x), y:String(inv.a.y) } : null; }
+    if (inv.t && inv.t !== (S && S.myTopic)) pre.partnerTopic = inv.t;
+    showSetup(pre, !!S);
+    toast(ownLink ? 'This is your own invite link — send it to your partner.' : 'Invite loaded ✅\nEnter your name, then tap “Save & Join”.', 5000);
+    return true;
+  } catch { toast('That invite link looks broken.'); return false; }
+}
+window.addEventListener('hashchange', handleInvite); // invite pasted into an already-open tab
+
+(function boot() {
+  if (S) loadCfg();
+  if (handleInvite()) return;
+  if (S) {
+    peer.name = localStorage.getItem('duochat.peer.' + S.room) || '';
+    loadCfg(); loadHistory(); showChat(); connect();
+  } else showSetup({}, false);
+})();
+
+})();
+</script>
+</body>
+</html>
