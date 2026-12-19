@@ -102,6 +102,12 @@
 
   #conn{ font-size:12.5px; text-align:center; padding:5px 10px; background:#3b3420; color:#f7d77b; }
   #conn.bad{ background:#3d2227; color:#ffb4bd; }
+  .helper{ display:flex; align-items:center; gap:8px; padding:7px 10px; background:#12302a; color:#d1f5ea; font-size:13px; }
+  .helper span{ flex:1; }
+  .helper a{ color:#7ee6c8; }
+  .hbtn{ border:0; border-radius:8px; padding:6px 10px; background:var(--accent); color:#04130f; font-weight:600; white-space:nowrap; }
+  .hbtn:empty{ display:none; }
+  .hx{ border:0; background:transparent; color:#8fb8ad; font-size:14px; padding:4px; }
 
   /* ================= Messages ================= */
   #msgs{ flex:1; overflow-y:auto; overscroll-behavior:contain; padding:10px 10px 6px;
@@ -252,6 +258,11 @@
       </button>
     </header>
     <div id="conn" hidden></div>
+    <div id="helper" class="helper" hidden>
+      <span id="helper-text"></span>
+      <button id="helper-btn" class="hbtn"></button>
+      <button id="helper-x" class="hx" aria-label="Dismiss">✕</button>
+    </div>
 
     <div class="chat-wrap">
       <div id="msgs" aria-live="polite">
@@ -533,8 +544,43 @@ function showChat() {
   $('setup').hidden = true; $('chat').hidden = false;
   $('btn-invite').hidden = !isAdmin();
   $('btn-clear').title = isAdmin() ? 'Clear chat for both' : 'Clear chat on this device';
-  updateEmptyText(); renderPeer(); scrollToBottom();
+  updateEmptyText(); renderPeer(); scrollToBottom(); updateHelper();
 }
+
+/* ---------- Helper bar: notifications → alerts when tab closed → install ---------- */
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; updateHelper(); });
+const dismissed = k => localStorage.getItem('duochat.dismiss.' + k) === '1';
+function updateHelper() {
+  const bar = $('helper'), txt = $('helper-text'), btn = $('helper-btn');
+  let step = null;
+  if ('Notification' in window && Notification.permission === 'default' && !dismissed('notif')) step = 'notif';
+  else if (installEvt && !dismissed('install')) step = 'install';
+  else if (S && S.myTopic && !IN_APP && !dismissed('ntfy') && 'Notification' in window && Notification.permission === 'granted') step = 'ntfy';
+  bar.hidden = !step || !S; bar.dataset.step = step || '';
+  txt.replaceChildren(); btn.textContent = '';
+  if (step === 'notif') { txt.textContent = '🔔 New message aaye toh pata chale?'; btn.textContent = 'Turn on alerts'; }
+  else if (step === 'install') { txt.textContent = '📌 Ise app jaisa install karo — ek click mein khulega.'; btn.textContent = 'Install'; }
+  else if (step === 'ntfy') {
+    txt.append('💡 Tab band ho tab bhi alert chahiye? ');
+    const a = document.createElement('a'); a.href = 'https://ntfy.sh/' + encodeURIComponent(S.myTopic); a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = 'Yahan click karke Subscribe dabao'; txt.append(a);
+    txt.append(' (phir ntfy settings mein “background notifications” ON).');
+  }
+}
+$('helper-btn').onclick = async () => {
+  const step = $('helper').dataset.step;
+  unlockAudio();
+  if (step === 'notif') {
+    try { await Notification.requestPermission(); } catch {}
+    if (Notification.permission === 'granted') { notify('Duo Chat', '✅ Alerts are on!'); }
+    else localStorage.setItem('duochat.dismiss.notif', '1');
+  } else if (step === 'install' && installEvt) {
+    installEvt.prompt(); try { await installEvt.userChoice; } catch {} installEvt = null;
+  }
+  updateHelper();
+};
+$('helper-x').onclick = () => { const st = $('helper').dataset.step; if (st) localStorage.setItem('duochat.dismiss.' + st, '1'); updateHelper(); };
 
 // Subscribe helpers for the ntfy phone app / web app
 function renderNtfyLinks() {
@@ -1056,8 +1102,11 @@ $('btn-clear').onclick = async () => {
 $('btn-invite').onclick = async () => {
   if (!isAdmin()) return;
   const pub = (await getAdminKeys()).pub;
-  const link = pageUrl() + '#invite=' + b64enc(JSON.stringify({ u:S.url, k:S.key, r:S.room, t:S.myTopic || '', a:{ x:pub.x, y:pub.y } }));
-  try { await navigator.clipboard.writeText(link); toast('Invite link copied 📋\nSend it to your partner PRIVATELY — it contains your room ID and key.', 5000); }
+  // Partner's name goes into the link, so they land straight in the chat (no form at all)
+  const pn = prompt('Partner ka naam (chat mein yahi dikhega):', peer.name || '');
+  if (pn === null) return;
+  const link = pageUrl() + '#invite=' + b64enc(JSON.stringify({ u:S.url, k:S.key, r:S.room, t:S.myTopic || '', a:{ x:pub.x, y:pub.y }, pn: pn.trim().slice(0, 30) }));
+  try { await navigator.clipboard.writeText(link); toast('Invite link copied 📋\nSend it to your partner PRIVATELY. They just click it and they are in the chat.', 5000); }
   catch { prompt('Copy this invite link and send it privately:', link); }
 };
 
@@ -1115,6 +1164,23 @@ function applyInvite(code) {
     }
     const mine = storedAdminKeys();
     const ownLink = inv.a && mine && mine.pub.x === inv.a.x && mine.pub.y === inv.a.y;
+    // One-click join: partner clicks the link → straight into the chat, no form
+    if (!ownLink && inv.a && inv.u && inv.k && inv.r && !(S && S.role !== 'member')) {   // never turn an admin browser into a member
+      const same = S && S.room === inv.r && S.role === 'member';
+      S = {
+        name: (same && S.name) || (inv.pn || '').trim() || (S && S.name) || 'Partner',
+        url: String(inv.u), key: String(inv.k), room: String(inv.r),
+        myTopic: (same && S.myTopic) || ('duochat-' + randHex(10)),
+        partnerTopic: inv.t ? String(inv.t) : ((same && S.partnerTopic) || ''),
+        smartPing: true, role: 'member',
+        adminPub: { x:String(inv.a.x), y:String(inv.a.y) },
+      };
+      saveSettings();
+      peer = { online:false, visible:false, name: localStorage.getItem('duochat.peer.' + S.room) || '', lastSeen:0, typing:false };
+      loadCfg(); loadHistory(); showChat(); connect();
+      toast(same ? 'Welcome back 👋' : '👋 Welcome, ' + S.name + '!\nYou are in the chat — just type below.', 4500);
+      return true;
+    }
     const pre = Object.assign({}, S || {}, { url:inv.u, key:inv.k, room:inv.r });
     if (ownLink) { pre.role = 'admin'; pre.adminPub = null; }     // admin opened their own link
     else { pre.role = 'member'; pre.adminPub = inv.a ? { x:String(inv.a.x), y:String(inv.a.y) } : null; }
