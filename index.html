@@ -532,11 +532,33 @@ $('toast').onclick = () => $('toast').hidden = true;
    Mobile viewport: keep the app exactly the size of the visible area
    (handles iOS/Android on-screen keyboard)
    ===================================================================== */
+let kbExtra = 0;          // keyboard height the WebView itself did NOT account for (Android app)
 function fitViewport() {
   const vv = window.visualViewport;
   const root = document.documentElement.style;
-  if (vv) { root.setProperty('--app-h', vv.height + 'px'); root.setProperty('--app-top', vv.offsetTop + 'px'); }
+  const h = vv ? vv.height : window.innerHeight;
+  root.setProperty('--app-h', Math.max(200, h - kbExtra) + 'px');
+  root.setProperty('--app-top', (vv ? vv.offsetTop : 0) + 'px');
 }
+// Inside the Android app: newer Android (edge-to-edge) doesn't shrink the WebView when the
+// keyboard opens, so the message box would hide under it. The Keyboard plugin reports the
+// height; we subtract whatever part the WebView didn't already shrink by.
+(function appKeyboard() {
+  const KB = window.Capacitor?.Plugins?.Keyboard; if (!KB) return;
+  let baseH = window.innerHeight;
+  const show = info => {
+    const stick = nearBottom();
+    const shrunk = Math.max(0, baseH - window.innerHeight);
+    kbExtra = Math.max(0, (Number(info?.keyboardHeight) || 0) - shrunk);
+    fitViewport(); if (stick) scrollToBottom();
+  };
+  const hide = () => { kbExtra = 0; fitViewport(); baseH = window.innerHeight; };
+  KB.addListener('keyboardWillShow', show);
+  KB.addListener('keyboardDidShow', show);      // re-check once the WebView finished resizing
+  KB.addListener('keyboardWillHide', hide);
+  KB.addListener('keyboardDidHide', hide);
+  window.addEventListener('orientationchange', () => setTimeout(() => { if (!kbExtra) baseH = window.innerHeight; }, 400));
+})();
 if (window.visualViewport) {
   const onVV = () => { const stick = nearBottom(); fitViewport(); if (stick) scrollToBottom(); };
   visualViewport.addEventListener('resize', onVV);

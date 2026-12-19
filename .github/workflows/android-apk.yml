@@ -58,7 +58,7 @@ jobs:
           cp assets/icon-only.png build/assets/icon-only.png
           cd build
           npm init -y > /dev/null
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/keyboard@7
           npm install -D @capacitor/assets
           npx cap init "Duo Chat" com.duochat.app --web-dir www
           cat > capacitor.config.json <<'EOF'
@@ -66,7 +66,8 @@ jobs:
             "appId": "com.duochat.app",
             "appName": "Duo Chat",
             "webDir": "www",
-            "android": { "adjustMarginsForEdgeToEdge": "auto" }
+            "android": { "adjustMarginsForEdgeToEdge": "auto" },
+            "plugins": { "Keyboard": { "resize": "native", "resizeOnFullScreen": true } }
           }
           EOF
           npx cap add android
