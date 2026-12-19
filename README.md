@@ -62,7 +62,7 @@ The repo has **no secrets**. URL, key, room and topics are typed into the app an
 1. You tap 👤+ in the chat, type your partner's name, and the link is copied.
 2. Send that one link. They **just click it** and land straight in the chat. No form, no setup.
 3. Next time they simply open https://kuldeeprajora.github.io/duo-chat/ (bookmark it) and the chat opens directly.
-4. A green bar at the top offers **Turn on alerts** (browser notifications) and **Install** (app-like icon on the desktop) with one click each.
+4. Notifications are **admin-only**: the partner never sees alert prompts, never gets browser notifications, and is never pinged on ntfy. When the partner sends a message, **you** (admin) get the browser notification + ntfy push.
 
 ### Only one link? No problem: rejoin by Room ID
 Choose a **Room ID your partner can remember** (a secret phrase of 4+ words, e.g. `chai-at-marine-drive-2019`) and tell it to them once, together with the invite link.

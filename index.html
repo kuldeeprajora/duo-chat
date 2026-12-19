@@ -197,6 +197,7 @@
             <span><b style="color:var(--text)">Save chat history</b> — ON: chat stays on <i>both</i> devices after closing the app (stored only in each browser, never on a server). OFF: chat disappears when the tab/app is closed.</span></label>
         </div>
 
+        <div id="ntfy-box">
         <label for="f-mytopic"><b>My ntfy topic</b> (phone alerts when the app is closed)</label>
         <div class="field-row">
           <input id="f-mytopic" type="text" placeholder="auto-generated if empty" spellcheck="false">
@@ -210,6 +211,7 @@
 
         <label class="check"><input type="checkbox" id="f-smart" checked>
           <span><b style="color:var(--text)">Smart ping</b> — skip the phone push when your partner already has the chat open on screen (max 1 push per 15 s).</span></label>
+        </div>
 
         <div id="setup-err" class="err" hidden></div>
         <button type="submit" class="btn primary" id="join-btn">Save &amp; Join Chat</button>
@@ -514,6 +516,7 @@ function showSetup(prefill, editing) {
   else { try { save = !!(JSON.parse(localStorage.getItem('duochat.cfg.' + v.room)) || {}).saveChat; } catch {} }
   $('f-save').checked = save;
   applyRoleUI();
+  $('ntfy-box').hidden = formCtx.role === 'member';
   renderNtfyLinks();
   $('cancel-btn').hidden = !editing;
   $('device-btn').hidden = !(editing && S && isAdmin() && formCtx.role !== 'member');
@@ -543,6 +546,7 @@ document.querySelectorAll('#role-pick .btn').forEach(b => b.onclick = () => { fo
 function showChat() {
   $('setup').hidden = true; $('chat').hidden = false;
   $('btn-invite').hidden = !isAdmin();
+  $('btn-test').hidden = !isAdmin();
   $('btn-clear').title = isAdmin() ? 'Clear chat for both' : 'Clear chat on this device';
   updateEmptyText(); renderPeer(); scrollToBottom(); updateHelper();
 }
@@ -553,6 +557,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 const dismissed = k => localStorage.getItem('duochat.dismiss.' + k) === '1';
 function updateHelper() {
   const bar = $('helper'), txt = $('helper-text'), btn = $('helper-btn');
+  if (!isAdmin()) { bar.hidden = true; return; }  // partner never sees alert prompts
   let step = null;
   if ('Notification' in window && Notification.permission === 'default' && !dismissed('notif')) step = 'notif';
   else if (installEvt && !dismissed('install')) step = 'install';
@@ -999,6 +1004,7 @@ function unlockAudio() {
 ['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive:true }));
 
 function chime() {
+  if (!isAdmin()) return;                       // alerts are for the admin only
   if (!actx) return;
   try {
     if (actx.state === 'suspended') actx.resume();
@@ -1017,6 +1023,7 @@ function chime() {
 
 // Uses the service worker when available (required on Android Chrome), falls back to new Notification()
 async function notify(title, body) {
+  if (!isAdmin()) return false;                 // alerts are for the admin only
   if (!('Notification' in window) || Notification.permission !== 'granted') return false;
   const opts = { body, icon:'icon-192.png', badge:'icon-192.png', tag:'duochat-msg', renotify:true };
   try {
@@ -1049,6 +1056,7 @@ async function postNtfy(topicOrUrl, title, message) {
 }
 
 function pingPartner() {
+  if (isAdmin()) return;                        // only the admin gets phone pushes: the partner's app pings the admin, never the reverse
   if (!S || !S.partnerTopic) return;
   if (S.smartPing && joined && peer.online && peer.visible) return; // partner is looking at the chat already
   if (Date.now() - lastPing < 15000) return;                        // anti-spam
