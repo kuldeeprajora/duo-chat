@@ -98,6 +98,7 @@ If you reset settings or change browser/phone, you get a new admin key. Then cre
 ### Using it
 - **Enter** sends, **Shift+Enter** adds a new line.
 - Ticks: 🕓 sending → ✓ sent → ✓✓ delivered → blue ✓✓ seen.
+- **Edit:** tap ✏️ next to the time on your own message, change the text, and press Enter (Esc or ✕ cancels). The other side sees the new text marked *edited*. If they were offline, the edit reaches them when they come back.
 - **Offline delivery:** if your partner is offline when you send, the message waits on your device and is delivered automatically the next time you're both online. Meanwhile they get the ntfy ping. This works as long as your copy still exists: keep the app open, or turn **Save chat history** ON.
 - **iPhone:** browser notifications only work after **Share → Add to Home Screen** and opening the app from that icon. ntfy works regardless.
 

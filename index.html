@@ -131,6 +131,13 @@
   .bubble .text{ white-space:pre-wrap; }
   .bubble .text a{ color:var(--accent2); }
   .bubble .meta{ float:right; margin:6px 0 -3px 10px; font-size:11px; color:#ffffff99; display:flex; gap:3px; align-items:center; }
+  .edit-btn{ border:0; background:transparent; color:#ffffff80; font-size:12px; padding:0 2px; cursor:pointer; line-height:1; }
+  .edit-btn:hover{ color:#fff; }
+  .edited{ font-style:italic; }
+  .edit-bar{ display:flex; align-items:center; gap:8px; padding:8px 12px; background:var(--header); border-left:4px solid var(--accent); }
+  .eb-txt{ flex:1; min-width:0; font-size:13px; display:flex; flex-direction:column; }
+  .eb-txt b{ color:var(--accent); font-weight:600; }
+  .eb-txt span{ color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .tick{ font-size:12px; letter-spacing:-3px; padding-right:3px; }
   .tick.seen{ color:var(--accent2); }
   #typing{ padding:0 14px 4px; font-size:12.5px; color:var(--accent); font-style:italic; background:var(--bg); min-height:0; }
@@ -274,6 +281,10 @@
       <button id="jump" hidden aria-label="Scroll to latest">↓</button>
     </div>
 
+    <div id="edit-bar" class="edit-bar" hidden>
+      <div class="eb-txt"><b>✏️ Editing message</b><span id="edit-orig"></span></div>
+      <button id="edit-cancel" class="hx" aria-label="Cancel edit">✕</button>
+    </div>
     <footer>
       <textarea id="input" rows="1" placeholder="Message" enterkeyhint="send" autocomplete="off" maxlength="4000"></textarea>
       <button id="send" aria-label="Send" disabled>
@@ -717,12 +728,30 @@ function appendNode(m, prev) {
   const b = document.createElement('div'); b.className = 'bubble';
   if (first) { const n = document.createElement('div'); n.className = 'name'; n.textContent = m.mine ? (m.name || 'You') : (m.name || 'Partner'); b.append(n); }
   const t = document.createElement('div'); t.className = 'text';
-  const meta = document.createElement('span'); meta.className = 'meta';
-  const time = document.createElement('span'); time.textContent = hhmm(m.ts); meta.append(time);
-  if (m.mine) { const tk = document.createElement('span'); tk.className = 'tick'; meta.append(tk); }
-  linkify(t, m.text); t.append(meta); b.append(t); row.append(b); listEl.append(row);
+  fillText(t, m); b.append(t); row.append(b); listEl.append(row);
   nodeById.set(m.id, row);
   if (m.mine) paintTick(m);
+}
+
+// Message text + meta line (time, "edited", ✏️ for my messages, tick)
+function fillText(t, m) {
+  t.replaceChildren();
+  const meta = document.createElement('span'); meta.className = 'meta';
+  if (m.editedAt) { const e = document.createElement('span'); e.className = 'edited'; e.textContent = 'edited'; meta.append(e); }
+  const time = document.createElement('span'); time.textContent = hhmm(m.ts); meta.append(time);
+  if (m.mine) {
+    const eb = document.createElement('button'); eb.className = 'edit-btn'; eb.textContent = '✏️';
+    eb.title = 'Edit message'; eb.setAttribute('aria-label', 'Edit message');
+    eb.onclick = ev => { ev.stopPropagation(); startEdit(m.id); };
+    meta.append(eb);
+    const tk = document.createElement('span'); tk.className = 'tick'; meta.append(tk);
+  }
+  linkify(t, m.text); t.append(meta);
+}
+function refreshNode(m) {
+  const row = nodeById.get(m.id); if (!row) return;
+  const t = row.querySelector('.text'); if (!t) return;
+  fillText(t, m); if (m.mine) paintTick(m);
 }
 
 function paintTick(m) {
@@ -835,6 +864,8 @@ async function connect() {
     .on('broadcast', { event:'typing' }, ({ payload }) => live() && onTyping(payload))
     .on('broadcast', { event:'ack' },    ({ payload }) => live() && onAck(payload))
     .on('broadcast', { event:'admin' },  ({ payload }) => live() && onAdmin(payload))
+    .on('broadcast', { event:'edit' },   ({ payload }) => live() && onEdit(payload))
+    .on('broadcast', { event:'eack' },   ({ payload }) => live() && onEditAck(payload))
     .on('presence',  { event:'sync' },   () => live() && onPresence())
     .subscribe(async (status, err) => {
       if (!live()) return;
@@ -898,6 +929,7 @@ function onPresence() {
     // Partner just came online: re-send everything they may have missed (they de-duplicate)
     msgs.filter(m => m.mine && (m.status === 'pending' || m.status === 'sent')).forEach(deliver);
     syncAdminState();
+    resendEdits();
   }
   renderPeer();
 }
@@ -906,10 +938,17 @@ function onPresence() {
 function onMessage(p) {
   if (!p || typeof p.id !== 'string' || typeof p.text !== 'string' || p.from === myId) return;
   // De-duplicate (resends after reconnect), but always re-acknowledge
-  if (!msgs.some(m => m.id === p.id)) {
+  const existing = msgs.find(m => m.id === p.id && !m.mine);
+  if (existing) {                                   // duplicate; may carry a newer edit
+    if ((Number(p.editedAt) || 0) > (existing.editedAt || 0)) {
+      existing.text = p.text.slice(0, MAX_TEXT); existing.editedAt = Number(p.editedAt);
+      saveHistory(); refreshNode(existing);
+    }
+  } else if (!msgs.some(m => m.id === p.id)) {
     addMessage({
       id: p.id.slice(0, 64), from: String(p.from || ''), name: String(p.name || 'Partner').slice(0, 30),
       text: p.text.slice(0, MAX_TEXT), ts: Number(p.ts) || Date.now(), mine:false,
+      editedAt: Number(p.editedAt) || 0,
     });
     peer.typing = false; clearTimeout(typingHideTimer); renderPeer();
     if (document.hidden) {
@@ -946,7 +985,7 @@ function sendSeen() {
 async function deliver(m) {
   if (inflight.has(m.id) || !joined) return;
   inflight.add(m.id);
-  const res = await bcast('msg', { id:m.id, from:m.from, name:m.name, text:m.text, ts:m.ts });
+  const res = await bcast('msg', { id:m.id, from:m.from, name:m.name, text:m.text, ts:m.ts, editedAt:m.editedAt || 0 });
   inflight.delete(m.id);
   if (res === 'ok') setStatus(m.id, 'sent');
 }
@@ -954,10 +993,61 @@ function flushOutbox() {
   msgs.filter(m => m.mine && m.status === 'pending').forEach(deliver);
 }
 
+/* ---------- Editing my own messages ---------- */
+let editingId = null;
+function startEdit(id) {
+  const m = msgs.find(x => x.id === id && x.mine); if (!m) return;
+  editingId = id;
+  $('edit-orig').textContent = m.text.length > 80 ? m.text.slice(0, 77) + '…' : m.text;
+  $('edit-bar').hidden = false;
+  inputEl.value = m.text; autosize();
+  inputEl.focus(); inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+}
+function cancelEdit() {
+  if (!editingId) return;
+  editingId = null; $('edit-bar').hidden = true;
+  inputEl.value = ''; autosize();
+}
+$('edit-cancel').onclick = () => { cancelEdit(); inputEl.focus(); };
+function saveEdit(text) {
+  const m = msgs.find(x => x.id === editingId && x.mine);
+  editingId = null; $('edit-bar').hidden = true;
+  inputEl.value = ''; autosize();
+  if (!m || text === m.text) return;
+  m.text = text.slice(0, MAX_TEXT); m.editedAt = Date.now(); m.editAck = 0;
+  saveHistory(); refreshNode(m);
+  sendEdit(m);
+}
+function sendEdit(m) {
+  // Not delivered yet? The normal (re)delivery already carries the new text.
+  if (m.status === 'pending') return;
+  bcast('edit', { id:m.id, text:m.text, editedAt:m.editedAt });
+}
+// Partner just came online: re-send edits they may have missed
+function resendEdits() {
+  msgs.filter(m => m.mine && m.editedAt && m.editAck !== m.editedAt).forEach(sendEdit);
+}
+function onEdit(p) {
+  if (!p || typeof p.id !== 'string' || typeof p.text !== 'string') return;
+  const m = msgs.find(x => x.id === p.id && !x.mine);       // only the author's own messages can change
+  const at = Number(p.editedAt) || 0;
+  if (!m) return;
+  if (at > (m.editedAt || 0)) {
+    m.text = p.text.slice(0, MAX_TEXT); m.editedAt = at;
+    saveHistory(); refreshNode(m);
+  }
+  bcast('eack', { id:p.id, editedAt:m.editedAt });
+}
+function onEditAck(p) {
+  const m = p && msgs.find(x => x.id === p.id && x.mine);
+  if (m && Number(p.editedAt) === m.editedAt) { m.editAck = m.editedAt; saveHistory(); }
+}
+
 function sendCurrent() {
   const input = $('input');
   const text = input.value.replace(/\s+$/, '').replace(/^\s*\n/, '');
   if (!text.trim() || !S) return;
+  if (editingId) { saveEdit(text); stopTyping(); input.focus(); return; }
   const m = { id: randHex(10), from: myId, name: S.name, text: text.slice(0, MAX_TEXT), ts: Date.now(), mine:true, status:'pending' };
   addMessage(m);
   input.value = ''; autosize(); stopTyping();
@@ -985,6 +1075,7 @@ inputEl.addEventListener('input', () => {
 inputEl.addEventListener('keydown', e => {
   // Enter = send, Shift+Enter = new line (ignore while an IME is composing)
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendCurrent(); }
+  if (e.key === 'Escape' && editingId) { e.preventDefault(); cancelEdit(); }
 });
 inputEl.addEventListener('blur', () => setTimeout(stopTyping, 300));
 inputEl.addEventListener('focus', () => setTimeout(scrollToBottom, 250));
