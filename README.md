@@ -58,6 +58,19 @@ The repo has **no secrets**. URL, key, room and topics are typed into the app an
 2. Tap the 👤+ **invite** icon. This copies a private link with URL + key + room + your ntfy topic + your admin public key, all in the `#` part, which is never sent to any server.
 3. Send it **privately** to your partner. They open it, type a name, and tap **Save & Join**. They join as a **member**. That's it.
 
+### Only one link? No problem: rejoin by Room ID
+Choose a **Room ID your partner can remember** (a secret phrase of 4+ words, e.g. `chai-at-marine-drive-2019`) and tell it to them once, together with the invite link.
+If their app data is ever lost (new phone, reinstall, cleared browser), they **don't need a new link**:
+open the website/app → **👤 Join my partner's room** → name + Supabase URL/key + the same Room ID → **Save & Join**.
+They automatically pick up your admin key and settings from the room.
+
+To skip typing the Supabase URL/key as well, put them in `index.html` in
+`<meta name="duochat-default-url">` and `<meta name="duochat-default-key">`. Then joining needs only a name + Room ID.
+
+Other safety rules:
+- The admin can't change the room/server while the partner is offline (they'd be cut off). The app warns and stops you.
+- Your partner should save the invite link somewhere private (notes, saved messages) as a backup.
+
 ### Admin vs member
 | | Admin (you) | Member (partner) |
 |---|---|---|

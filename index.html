@@ -12,6 +12,9 @@
 <meta name="robots" content="noindex, nofollow">
 <!-- Change this if you host the site somewhere else -->
 <meta name="duochat-public-url" content="https://kuldeeprajora.github.io/duo-chat/">
+<!-- Optional: built-in Supabase server. If filled, nobody has to type URL/key; only name + Room ID. -->
+<meta name="duochat-default-url" content="">
+<meta name="duochat-default-key" content="">
 <title>Duo Chat</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -71,6 +74,9 @@
   .role{ font-size:13px; padding:8px 11px; border-radius:10px; background:#12302a; color:#7ee6c8; }
   .role.member{ background:#2b2a1d; color:#f7d77b; }
   .lock{ font-size:11px; color:#f7d77b; margin-left:4px; }
+  .pick{ display:flex; gap:8px; margin-bottom:10px; }
+  .pick .btn{ flex:1; white-space:normal; border:1px solid var(--border); background:transparent; }
+  .pick .btn.on{ background:var(--accent); color:#04130f; border-color:var(--accent); }
   .room-box{ margin-top:14px; padding:10px 12px 12px; border:1px solid var(--border); border-radius:12px; }
   .room-title{ font-size:13px; font-weight:600; }
   input:disabled{ opacity:.55; cursor:not-allowed; }
@@ -154,23 +160,29 @@
           <input id="f-invite" type="text" placeholder="Got an invite link? Paste it here" spellcheck="false" autocomplete="off">
           <button type="button" class="btn" id="use-invite">Use</button>
         </div>
+        <div id="role-pick" class="pick" hidden>
+          <button type="button" class="btn" data-role="admin">👑 Create a new room</button>
+          <button type="button" class="btn" data-role="member">👤 Join my partner's room</button>
+        </div>
         <div id="role-badge" class="role"></div>
 
         <label for="f-name"><b>Your display name</b></label>
         <input id="f-name" type="text" maxlength="30" placeholder="e.g. Dhruv" required>
 
+        <div id="server-rows">
         <label for="f-url"><b>Supabase Project URL</b> <span class="lock" hidden>🔒 admin</span></label>
         <input id="f-url" type="url" inputmode="url" placeholder="https://xxxxxxxx.supabase.co" spellcheck="false" required>
 
         <label for="f-key"><b>Supabase Anon / Publishable Key</b> <span class="lock" hidden>🔒 admin</span></label>
         <input id="f-key" type="password" placeholder="eyJhbGci… or sb_publishable_…" spellcheck="false" required>
+        </div>
 
         <label for="f-room"><b>Shared Room ID</b> <span class="lock" hidden>🔒 admin</span></label>
         <div class="field-row">
-          <input id="f-room" type="text" placeholder="long random secret" spellcheck="false" required>
+          <input id="f-room" type="text" placeholder="a secret phrase you both remember" spellcheck="false" required>
           <button type="button" class="btn" id="gen-room">Generate</button>
         </div>
-        <div class="hint">Anyone who knows the Room ID (+ your Supabase key) can join, so keep it long and random.</div>
+        <div class="hint">💡 Use a secret phrase you <b>both remember</b> (4+ words, e.g. <code>chai-at-marine-drive-2019</code>). If the app data is ever lost, you can rejoin just by typing it — no new link needed. Anyone who knows it can join, so don't make it guessable.</div>
 
         <!-- Room settings: only the admin can change these; they are pushed to the partner (signed) -->
         <div class="room-box">
@@ -279,6 +291,9 @@ const randHex = (bytes = 16) => {
 };
 // Public address of the hosted site (used for invite links + ntfy click links, also inside the APK)
 const PUBLIC_URL = (document.querySelector('meta[name="duochat-public-url"]') || {}).content || '';
+const metaVal = n => ((document.querySelector('meta[name="' + n + '"]') || {}).content || '').trim();
+const DEFAULT_URL = metaVal('duochat-default-url').replace(/\/+$/, '');
+const DEFAULT_KEY = metaVal('duochat-default-key');
 const pageUrl = () => (window.Capacitor && PUBLIC_URL) ? PUBLIC_URL : location.href.split('#')[0].split('?')[0];
 const hhmm = ts => new Date(ts).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', hour12:false });
 const dayLabel = ts => {
@@ -471,11 +486,13 @@ fitViewport();
 let formCtx = { role:'admin', adminPub:null };   // role of the person filling the form
 function showSetup(prefill, editing) {
   const v = prefill || S || {};
-  formCtx = { role: v.role || 'admin', adminPub: v.adminPub || null };
-  const member = formCtx.role === 'member';
+  formCtx = { role: v.role || 'admin', adminPub: v.adminPub || null, fresh: !S && !v.room };
   $('f-name').value = v.name || '';
-  $('f-url').value = v.url || '';
-  $('f-key').value = v.key || '';
+  $('f-url').value = v.url || DEFAULT_URL;
+  $('f-key').value = v.key || DEFAULT_KEY;
+  // Built-in server: hide URL/key when they match the defaults baked into the page
+  $('server-rows').hidden = !!(DEFAULT_URL && DEFAULT_KEY && $('f-url').value === DEFAULT_URL && $('f-key').value === DEFAULT_KEY);
+  $('role-pick').hidden = !formCtx.fresh;
   $('f-room').value = v.room || '';
   $('f-mytopic').value = v.myTopic || '';
   $('f-partnertopic').value = v.partnerTopic || '';
@@ -485,21 +502,33 @@ function showSetup(prefill, editing) {
   if (S && v.room === S.room) save = cfg.saveChat;
   else { try { save = !!(JSON.parse(localStorage.getItem('duochat.cfg.' + v.room)) || {}).saveChat; } catch {} }
   $('f-save').checked = save;
-  // Lock admin-only fields for members
-  ['f-url', 'f-key', 'f-room', 'gen-room', 'f-save'].forEach(id => $(id).disabled = member);
-  document.querySelectorAll('.lock').forEach(el => el.hidden = !member);
-  const badge = $('role-badge');
-  badge.className = 'role' + (member ? ' member' : '');
-  badge.textContent = member
-    ? '👤 You are a member — server, room and room settings are controlled by the admin.'
-    : '👑 You are the admin — you control the room and its settings.';
+  applyRoleUI();
   renderNtfyLinks();
   $('cancel-btn').hidden = !editing;
-  $('device-btn').hidden = !(editing && S && isAdmin() && !member);
+  $('device-btn').hidden = !(editing && S && isAdmin() && formCtx.role !== 'member');
   $('setup-err').hidden = true;
   $('chat').hidden = true; $('setup').hidden = false;
   $('setup').scrollTop = 0;
 }
+// Member fields are locked once they are tied to an admin (invite link / already joined).
+// A member joining by typing the Room ID can still fill in the fields.
+function applyRoleUI() {
+  const member = formCtx.role === 'member';
+  const locked = member && !formCtx.fresh;
+  ['f-url', 'f-key', 'f-room', 'gen-room'].forEach(id => $(id).disabled = locked);
+  $('f-save').disabled = member;
+  $('gen-room').hidden = member;
+  document.querySelectorAll('.lock').forEach(el => el.hidden = !member);
+  document.querySelectorAll('#role-pick .btn').forEach(b => b.classList.toggle('on', b.dataset.role === formCtx.role));
+  const badge = $('role-badge');
+  badge.className = 'role' + (member ? ' member' : '');
+  badge.textContent = member
+    ? (formCtx.fresh ? '👤 Joining your partner\'s room — type the same Room ID they used.'
+                     : '👤 You are a member — server, room and room settings are controlled by the admin.')
+    : '👑 You are the admin — you control the room and its settings.';
+}
+document.querySelectorAll('#role-pick .btn').forEach(b => b.onclick = () => { formCtx.role = b.dataset.role; formCtx.adminPub = null; applyRoleUI(); });
+
 function showChat() {
   $('setup').hidden = true; $('chat').hidden = false;
   $('btn-invite').hidden = !isAdmin();
@@ -558,10 +587,14 @@ $('setup-form').onsubmit = async e => {
   const roomChanged = !old || old.room !== n.room;
   const serverChanged = !old || old.url !== n.url || old.key !== n.key;
 
-  // Admin moves to a new room/server → tell the partner (signed) so they follow automatically
-  if (!member && old && old.role !== 'member' && (roomChanged || serverChanged) && joined) {
-    if (peer.online) { await sendAdmin('move', { url:n.url, key:n.key, room:n.room }); toast('🔀 Partner is being moved to the new room.'); }
-    else toast('Partner is offline — send them a new invite link (👤+).', 5000);
+  // Admin moves to a new room/server → tell the partner (signed) so they follow automatically.
+  // If the partner is offline they would be stranded, so we refuse unless explicitly forced.
+  if (!member && old && old.role !== 'member' && (roomChanged || serverChanged)) {
+    if (joined && peer.online) { await sendAdmin('move', { url:n.url, key:n.key, room:n.room }); toast('🔀 Partner is being moved to the new room.'); }
+    else if (!confirm('⚠️ Your partner is OFFLINE right now.\nIf you change the room/server now, they will NOT be able to reach you (they would need a new link or the new Room ID).\n\nChange anyway?')) {
+      $('setup-err').textContent = 'Room not changed. Change it while your partner is online so they move with you automatically.';
+      $('setup-err').hidden = false; return;
+    }
   }
 
   S = n; saveSettings();
@@ -773,9 +806,13 @@ function scheduleRetry() {
   retryDelay = Math.min(retryDelay * 2, 30000);
 }
 
+function adminPubShort() {
+  if (!isAdmin()) return null;
+  const k = storedAdminKeys(); return k ? { x:k.pub.x, y:k.pub.y } : null;
+}
 async function trackMe() {
   if (!joined || !channel) return;
-  try { await channel.track({ name: S.name, visible: !document.hidden, at: Date.now(), topic: S.myTopic || '', role: S.role }); } catch {}
+  try { await channel.track({ name: S.name, visible: !document.hidden, at: Date.now(), topic: S.myTopic || '', role: S.role, apub: adminPubShort() }); } catch {}
 }
 
 async function bcast(event, payload) {
@@ -797,6 +834,11 @@ function onPresence() {
   peer.visible = others.some(p => p.visible);
   const nm = others.find(p => p.name)?.name;
   if (nm && nm !== peer.name) { peer.name = nm; localStorage.setItem('duochat.peer.' + S.room, nm); }
+  // Member who joined by typing the Room ID (no invite): trust the admin key seen in the room
+  if (S.role === 'member' && !S.adminPub) {
+    const a = others.find(p => p.role !== 'member' && p.apub && p.apub.x && p.apub.y);
+    if (a) { S.adminPub = { x:String(a.apub.x), y:String(a.apub.y) }; saveSettings(); }
+  }
   // Automatic ntfy topic swap: whatever topic the partner announces becomes "Partner's ntfy topic"
   const topic = others.find(p => p.topic)?.topic;
   if (topic && topic !== S.partnerTopic && topic !== S.myTopic) { S.partnerTopic = String(topic).slice(0, 200); saveSettings(); }
