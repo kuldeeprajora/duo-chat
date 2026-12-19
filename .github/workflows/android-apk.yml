@@ -44,6 +44,13 @@ jobs:
           path: ~/.android/debug.keystore
           key: duochat-debug-keystore-v1
 
+      # Preferred: a fixed signing key stored as the private repo secret ANDROID_DEBUG_KEYSTORE
+      - name: Use fixed signing key (if configured)
+        env:
+          KS: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          if [ -n "$KS" ]; then mkdir -p ~/.android && echo "$KS" | base64 -d > ~/.android/debug.keystore && echo "using fixed key"; fi
+
       - name: Create Capacitor project
         run: |
           mkdir -p build/www build/assets
