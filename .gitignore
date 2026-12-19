@@ -2,3 +2,5 @@
 .DS_Store
 *.keystore
 *.p12
+*.apk
+*.zip
