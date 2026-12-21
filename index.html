@@ -648,11 +648,15 @@ async function signCmd(cmd) {
 }
 async function verifyCmd(p) {
   if (!S || !S.adminPub || !p || typeof p.cmd !== 'string' || typeof p.sig !== 'string') return null;
-  try {
-    const key = await crypto.subtle.importKey('jwk', { kty:'EC', crv:'P-256', x:S.adminPub.x, y:S.adminPub.y, ext:true }, ECDSA, false, ['verify']);
-    const ok = await crypto.subtle.verify(SIGN, key, b64uToBuf(p.sig), new TextEncoder().encode(p.cmd));
-    return ok ? JSON.parse(p.cmd) : null;
-  } catch { return null; }
+  // Current admin key first, then older ones (admin reinstalled the app / has another device)
+  const keys = [S.adminPub, ...(isAdmin() ? [] : (Array.isArray(S.adminPubs) ? S.adminPubs : []))];
+  for (const k of keys) {
+    try {
+      const key = await crypto.subtle.importKey('jwk', { kty:'EC', crv:'P-256', x:k.x, y:k.y, ext:true }, ECDSA, false, ['verify']);
+      if (await crypto.subtle.verify(SIGN, key, b64uToBuf(p.sig), new TextEncoder().encode(p.cmd))) return JSON.parse(p.cmd);
+    } catch {}
+  }
+  return null;
 }
 
 // Admin → partner commands: config (save chat on/off), clear (wipe both), move (new room/server)
@@ -1312,9 +1316,19 @@ function onPresence() {
   const nm = others.find(p => p.name)?.name;
   if (nm && nm !== peer.name) { peer.name = nm; localStorage.setItem('duochat.peer.' + S.room, nm); }
   // Member who joined by typing the Room ID (no invite): trust the admin key seen in the room
-  if (S.role === 'member' && !S.adminPub) {
+  // Also: the admin reinstalled the app (new key) → trust the new key too, keep up to 3 older ones.
+  // Same trust as joining by Room ID: only someone who knows the room can be in it.
+  if (S.role === 'member') {
     const a = others.find(p => p.role !== 'member' && p.apub && p.apub.x && p.apub.y);
-    if (a) { S.adminPub = { x:String(a.apub.x), y:String(a.apub.y) }; saveSettings(); }
+    if (a) {
+      const nk = { x:String(a.apub.x).slice(0, 64), y:String(a.apub.y).slice(0, 64) };
+      const same = k => k && k.x === nk.x && k.y === nk.y;
+      if (!S.adminPub) { S.adminPub = nk; saveSettings(); }
+      else if (!same(S.adminPub) && !(S.adminPubs || []).some(same)) {
+        S.adminPubs = [S.adminPub, ...(S.adminPubs || [])].slice(0, 3);
+        S.adminPub = nk; saveSettings();
+      }
+    }
   }
   // Automatic ntfy topic swap: whatever topic the partner announces becomes "Partner's ntfy topic"
   const topic = others.find(p => p.topic)?.topic;

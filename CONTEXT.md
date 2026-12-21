@@ -46,6 +46,7 @@ Read this file before you change anything. It covers what the owner wants, how t
 27. **Our song / song links:** a YouTube or Spotify link in a message shows a player card (tap to play inside the chat).
 28. **Wallpaper from both sides** with a choice of **Both of us** or **Just me**, plus a **brightness slider** (this device only).
 29. **Links play inside the app.** A song or video link must play right in UsTalks, without leaving the app or website.
+30. **The admin reinstalled the APK** (the update didn't install) and rejoined with the same Room ID. That gives a new admin key and a new ntfy topic. The partner's app now **trusts the new admin key automatically** when it sees the admin in the room (old keys kept in `S.adminPubs`, max 3, still accepted). Same trust level as joining by Room ID. The partner's alert topic already switched automatically via presence. The admin must re-subscribe ntfy on the phone (⋮ → Phone alerts). Messages that were only on the uninstalled phone are gone.
 
 > Vibration: Android APK (Haptics plugin) and Android Chrome. Laptops and iPhone Safari don't vibrate; that is a platform limit. The owner asked for vibration on *their* phone; the partner is on a laptop, so in practice only the owner feels it.
 
@@ -225,6 +226,8 @@ The website updates automatically through Pages about a minute after each push.
 **Verified 2026-12-21 (alerts fix):** RPC `duochat_ping` → message appears on the ntfy topic (polled); the app's “Test alert bhejo” succeeds; a second ping within 5 s returns `throttled`; non-`duochat-` topics are refused; anon cannot read `duochat_ping_log`.
 
 **Verified 2026-12-21 (fun update, real Supabase, two origins):** "i love you ❤️" plays hearts on both screens; ❤️ Thinking of you → full-screen heart on the other side + card in chat; partner sets Our space → strip shows on both ("1041 days together · 20 days to go · Our song"); partner sets a wallpaper for both → admin gets it; admin "Just me" wallpaper doesn't change the partner's; brightness slider; YouTube link → player card; voice note (fake mic stream) recorded, sent, received and played on the other side. Screenshots 9–12 in `screenshots/`.
+
+**Verified 2026-12-21 (admin reinstall):** admin wiped and rejoined the same room as admin → partner moved the old key to `adminPubs`, trusted the new one, and obeyed "Clear chat for both"; partner's `partnerTopic` switched to the admin's new topic.
 
 **Not verified:**
 - Voice notes with a real microphone, and the microphone permission inside the APK. Safari/iPhone records `audio/mp4`; not tested.
