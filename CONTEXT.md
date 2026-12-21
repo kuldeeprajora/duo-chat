@@ -107,6 +107,12 @@ Broadcast uses `self:false, ack:true`. Events:
 - If the RPCs are missing (`boxOk=false`), the app silently falls back to Realtime-only behaviour.
 - Mailbox items expire after 30 days (purged on each put).
 
+### Phone alerts (admin)
+- **App closed:** ntfy push. The 🔔 header button (and the helper bar until confirmed) opens the **setup sheet** `#nsetup`, with 3 steps: install the ntfy app (Play Store / App Store link) → `ntfy://ntfy.sh/<topic>` deep link to subscribe (with copy-topic fallback) → send a test → "Haan, aa gaya" sets `duochat.ntfyok=1`, which hides the prompt. "Nahi aaya" shows Android troubleshooting tips.
+- **Inside the APK:** `notify()` uses `@capacitor/local-notifications` (asks permission on first chat open). Browser `Notification` doesn't exist in the Android WebView.
+- **Tap a push → open the APK:** the build adds an intent-filter for scheme `duochat` to MainActivity. The admin's presence meta carries `app: true`. The member remembers it in `S.partnerApp` and sends ntfy `click: duochat://open`; otherwise the click goes to the website URL.
+- The old `testNotifications()` still exists, but nothing calls it now.
+
 ### Reply and rename
 - `startReply(id)` / `takeReply()`. Each `.row` holds a `.swipe-ico`, the bubble and a `.reply-btn`. Touch handlers on `#msgs` lock to horizontal movement after 8 px, and a swipe of 60 px or more triggers a reply. Rows have `touch-action: pan-y`.
 - Partner nickname: `localStorage['duochat.alias.<room>']`. `peerLabel()` = nickname → the partner's presence name → "Partner". Used in the header, bubble names, quotes and notification titles.
@@ -159,6 +165,7 @@ The website updates automatically through Pages about a minute after each push.
 **Verified earlier:** messages both ways and ticks to Seen; typing; presence; signed config and clear; rejection of forged commands; room move; rejoin by Room ID with TOFU key; one-click invite; missed messages, edits and photos delivered after reconnect; admin-only notifications (partner → admin ntfy ping with generic text; admin → no ping); edit sync; photo send both ways (a 2400×1800 photo compressed to 195 KB in 5 chunks); keyboard fix with a mocked plugin in a phone-sized viewport.
 
 **Not verified:**
+- Phone alert flow on a real phone: ntfy deep link subscribe, duochat:// opening the APK, native notifications in the APK.
 - The APK on a real phone (install, keyboard fix, background behaviour).
 - A real ntfy push arriving on the owner's phone.
 - Real camera photos.

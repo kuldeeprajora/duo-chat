@@ -58,7 +58,7 @@ jobs:
           cp assets/icon-only.png build/assets/icon-only.png
           cd build
           npm init -y > /dev/null
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/keyboard@7
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/keyboard@7 @capacitor/local-notifications@7
           npm install -D @capacitor/assets
           npx cap init "Duo Chat" com.duochat.app --web-dir www
           cat > capacitor.config.json <<'EOF'
@@ -71,6 +71,22 @@ jobs:
           }
           EOF
           npx cap add android
+          # Tapping a phone alert (duochat://open) opens the app
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          f = """<intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="duochat" />
+                      </intent-filter>
+                  </activity>"""
+          assert 'android:scheme="duochat"' not in s
+          s = s.replace('</activity>', f, 1)
+          open(p, 'w').write(s)
+          print('deep link added')
+          PY
           npx capacitor-assets generate --android \
             --iconBackgroundColor '#00a884' --iconBackgroundColorDark '#00a884' \
             --splashBackgroundColor '#111b21' --splashBackgroundColorDark '#111b21'

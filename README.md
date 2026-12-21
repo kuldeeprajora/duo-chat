@@ -98,6 +98,7 @@ If you reset settings or change browser/phone, you get a new admin key. Then cre
 ### Using it
 - **Enter** sends, **Shift+Enter** adds a new line.
 - Ticks: 🕓 sending → ✓ sent → ✓✓ delivered → blue ✓✓ seen.
+- **Phone alerts (admin):** tap 🔔 at the top and follow the 3 steps: install the free ntfy app, tap *Subscribe*, send a test. After that, every message from your partner pings your phone even when Duo Chat is closed. Tapping the alert opens the app. The push only says “New message arrived”; message text never leaves the chat.
 - **Reply:** swipe a message to the right (phone), or click ↩ next to it (computer). Your message shows the quoted one; tap the quote to jump to the original.
 - **Partner offline?** Messages, photos and edits wait in an encrypted mailbox (only scrambled data, the key is your Room ID) and arrive the next time they open the app. Once delivered, they're deleted from the server. Ticks update to ✓✓ even if you're never online at the same time.
 - **Rename your partner:** tap their name at the top. The nickname only shows on your device.

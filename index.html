@@ -179,6 +179,14 @@
   .pv-row{ display:flex; gap:8px; }
   .pv-row .btn{ flex:1; }
   #pv-caption{ flex:1; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:15px; outline:none; }
+  .ns-box{ gap:12px; max-height:92vh; overflow:auto; }
+  .ns-head{ display:flex; align-items:center; justify-content:space-between; font-size:17px; }
+  .ns-step{ display:flex; gap:10px; align-items:flex-start; font-size:14.5px; line-height:1.4; }
+  .ns-n{ flex:none; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#04130f; display:grid; place-items:center; font-weight:700; }
+  .ns-btns{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  .ns-btns .btn{ margin-top:0; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; padding:9px 14px; }
+  .ns-mini{ padding:3px 8px !important; font-size:12px; margin:0 !important; }
+  #ns-topic{ background:#0004; padding:2px 6px; border-radius:5px; word-break:break-all; }
   #viewer img{ max-width:100%; max-height:100%; object-fit:contain; cursor:zoom-out; }
 
   /* ================= Toast ================= */
@@ -345,6 +353,25 @@
     <div id="pv-info" class="hint"></div>
   </div>
 </div>
+<!-- Phone alerts setup (admin) -->
+<div id="nsetup" class="overlay" hidden>
+  <div class="pv-box ns-box">
+    <div class="ns-head"><b>🔔 Phone pe alert chalu karo</b><button id="ns-x" class="hx" aria-label="Close">✕</button></div>
+    <div class="hint" style="margin:0">Partner ka message aaye toh phone pe alert aayega — app band ho, phone lock ho, tab bhi. Sirf ek baar karna hai (2 minute).</div>
+    <div class="ns-step"><span class="ns-n">1</span><div><b>“ntfy” app install karo</b> (free, chhota sa app jo alert pahunchata hai)
+      <div class="ns-btns"><a id="ns-play" class="btn primary" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Android: Install ntfy</a>
+      <a id="ns-ios" class="btn ghost" target="_blank" rel="noopener" href="https://apps.apple.com/app/ntfy/id1625396347">iPhone</a></div></div></div>
+    <div class="ns-step"><span class="ns-n">2</span><div><b>Subscribe dabao</b> — yeh button ntfy app khol dega, wahan <b>Subscribe</b> dabana
+      <div class="ns-btns"><a id="ns-sub" class="btn primary" href="#">Open in ntfy → Subscribe</a></div>
+      <div class="hint" style="margin:6px 0 0">Button kaam na kare toh ntfy app mein <b>+</b> dabao aur yeh topic daalo:
+        <code id="ns-topic"></code> <button id="ns-copy" class="btn ghost ns-mini" type="button">Copy</button></div></div></div>
+    <div class="ns-step"><span class="ns-n">3</span><div><b>Test karo</b>
+      <div class="ns-btns"><button id="ns-test" class="btn primary" type="button">Test alert bhejo</button></div>
+      <div id="ns-ask" hidden><div class="hint" style="margin:6px 0">Phone pe “Duo Chat ✅” alert aaya?</div>
+        <div class="ns-btns"><button id="ns-yes" class="btn primary" type="button">Haan, aa gaya ✅</button><button id="ns-no" class="btn ghost" type="button">Nahi aaya</button></div></div>
+      <div id="ns-tips" class="hint" hidden></div></div></div>
+  </div>
+</div>
 <!-- Full-size photo viewer -->
 <div id="viewer" class="overlay" hidden><img id="viewer-img" alt="Photo"></div>
 
@@ -371,6 +398,7 @@ const PUBLIC_URL = (document.querySelector('meta[name="duochat-public-url"]') ||
 const metaVal = n => ((document.querySelector('meta[name="' + n + '"]') || {}).content || '').trim();
 const DEFAULT_URL = metaVal('duochat-default-url').replace(/\/+$/, '');
 const DEFAULT_KEY = metaVal('duochat-default-key');
+const IN_APP = !!window.Capacitor;          // running inside the Android APK
 const pageUrl = () => (window.Capacitor && PUBLIC_URL) ? PUBLIC_URL : location.href.split('#')[0].split('?')[0];
 const hhmm = ts => new Date(ts).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', hour12:false });
 const dayLabel = ts => {
@@ -643,6 +671,7 @@ function showChat() {
   $('btn-test').hidden = !isAdmin();
   $('btn-clear').title = isAdmin() ? 'Clear chat for both' : 'Clear chat on this device';
   updateEmptyText(); renderPeer(); scrollToBottom(); updateHelper();
+  if (IN_APP && isAdmin()) nativeNotifReady();   // Android: ask once for notification permission
 }
 
 /* ---------- Helper bar: notifications → alerts when tab closed → install ---------- */
@@ -653,19 +682,14 @@ function updateHelper() {
   const bar = $('helper'), txt = $('helper-text'), btn = $('helper-btn');
   if (!isAdmin()) { bar.hidden = true; return; }  // partner never sees alert prompts
   let step = null;
-  if ('Notification' in window && Notification.permission === 'default' && !dismissed('notif')) step = 'notif';
+  if (!IN_APP && 'Notification' in window && Notification.permission === 'default' && !dismissed('notif')) step = 'notif';
   else if (installEvt && !dismissed('install')) step = 'install';
-  else if (S && S.myTopic && !IN_APP && !dismissed('ntfy') && 'Notification' in window && Notification.permission === 'granted') step = 'ntfy';
+  else if (S && S.myTopic && localStorage.getItem('duochat.ntfyok') !== '1' && !dismissed('phone')) step = 'phone';
   bar.hidden = !step || !S; bar.dataset.step = step || '';
   txt.replaceChildren(); btn.textContent = '';
   if (step === 'notif') { txt.textContent = '🔔 New message aaye toh pata chale?'; btn.textContent = 'Turn on alerts'; }
   else if (step === 'install') { txt.textContent = '📌 Ise app jaisa install karo — ek click mein khulega.'; btn.textContent = 'Install'; }
-  else if (step === 'ntfy') {
-    txt.append('💡 Tab band ho tab bhi alert chahiye? ');
-    const a = document.createElement('a'); a.href = 'https://ntfy.sh/' + encodeURIComponent(S.myTopic); a.target = '_blank'; a.rel = 'noopener';
-    a.textContent = 'Yahan click karke Subscribe dabao'; txt.append(a);
-    txt.append(' (phir ntfy settings mein “background notifications” ON).');
-  }
+  else if (step === 'phone') { txt.textContent = '🔔 App band ho tab bhi partner ke message ka alert chahiye?'; btn.textContent = 'Set up (2 min)'; }
 }
 $('helper-btn').onclick = async () => {
   const step = $('helper').dataset.step;
@@ -674,6 +698,8 @@ $('helper-btn').onclick = async () => {
     try { await Notification.requestPermission(); } catch {}
     if (Notification.permission === 'granted') { notify('Duo Chat', '✅ Alerts are on!'); }
     else localStorage.setItem('duochat.dismiss.notif', '1');
+  } else if (step === 'phone') {
+    openPhoneSetup(); return;
   } else if (step === 'install' && installEvt) {
     installEvt.prompt(); try { await installEvt.userChoice; } catch {} installEvt = null;
   }
@@ -1043,7 +1069,7 @@ function adminPubShort() {
 }
 async function trackMe() {
   if (!joined || !channel) return;
-  try { await channel.track({ name: S.name, visible: !document.hidden, at: Date.now(), topic: S.myTopic || '', role: S.role, apub: adminPubShort() }); } catch {}
+  try { await channel.track({ name: S.name, visible: !document.hidden, at: Date.now(), topic: S.myTopic || '', role: S.role, apub: adminPubShort(), app: IN_APP }); } catch {}
 }
 
 async function bcast(event, payload) {
@@ -1073,6 +1099,7 @@ function onPresence() {
   // Automatic ntfy topic swap: whatever topic the partner announces becomes "Partner's ntfy topic"
   const topic = others.find(p => p.topic)?.topic;
   if (topic && topic !== S.partnerTopic && topic !== S.myTopic) { S.partnerTopic = String(topic).slice(0, 200); saveSettings(); }
+  if (!isAdmin() && !S.partnerApp && others.some(p => p.app === true && p.role !== 'member')) { S.partnerApp = true; saveSettings(); }
   if (wasOnline && !peer.online) { peer.lastSeen = nowMs(); peer.typing = false; }
   if (!wasOnline && peer.online) {
     // Partner just came online: re-send everything they may have missed (they de-duplicate)
@@ -1496,8 +1523,23 @@ function chime() {
 }
 
 // Uses the service worker when available (required on Android Chrome), falls back to new Notification()
+// Android app: native notifications through @capacitor/local-notifications
+const LN = () => window.Capacitor?.Plugins?.LocalNotifications;
+async function nativeNotifReady() {
+  const ln = LN(); if (!ln) return false;
+  try {
+    let p = await ln.checkPermissions();
+    if (p.display !== 'granted') p = await ln.requestPermissions();
+    return p.display === 'granted';
+  } catch { return false; }
+}
+let notifSeq = 1;
 async function notify(title, body) {
   if (!isAdmin()) return false;                 // alerts are for the admin only
+  if (IN_APP && LN()) {
+    if (!(await nativeNotifReady())) return false;
+    try { await LN().schedule({ notifications:[{ id: (notifSeq++ % 100000) + 1, title, body }] }); return true; } catch { return false; }
+  }
   if (!('Notification' in window) || Notification.permission !== 'granted') return false;
   const opts = { body, icon:'icon-192.png', badge:'icon-192.png', tag:'duochat-msg', renotify:true };
   try {
@@ -1514,7 +1556,7 @@ async function notify(title, body) {
 // ntfy: topic can be "mytopic" (ntfy.sh) or a full URL "https://my-ntfy.example/mytopic".
 // Sent as a JSON body with text/plain content-type → a "simple" CORS request, no preflight.
 // PRIVACY: only a generic text is ever sent — never the chat message.
-async function postNtfy(topicOrUrl, title, message) {
+async function postNtfy(topicOrUrl, title, message, click) {
   let server = 'https://ntfy.sh', topic = topicOrUrl;
   if (/^https?:\/\//i.test(topicOrUrl)) {
     try { const u = new URL(topicOrUrl); server = u.origin; topic = u.pathname.replace(/^\/+|\/+$/g, ''); } catch { return false; }
@@ -1523,7 +1565,7 @@ async function postNtfy(topicOrUrl, title, message) {
   try {
     const r = await fetch(server + '/', {
       method:'POST',
-      body: JSON.stringify({ topic, title, message, click: pageUrl(), tags:['speech_balloon'], priority:4 }),
+      body: JSON.stringify({ topic, title, message, click: click || pageUrl(), tags:['speech_balloon'], priority:4 }),
     });
     return r.ok;
   } catch { return false; }
@@ -1535,7 +1577,7 @@ function pingPartner() {
   if (S.smartPing && joined && peer.online && peer.visible) return; // partner is looking at the chat already
   if (Date.now() - lastPing < 15000) return;                        // anti-spam
   lastPing = Date.now();
-  postNtfy(S.partnerTopic, 'Duo Chat', 'New message arrived');
+  postNtfy(S.partnerTopic, 'Duo Chat', 'New message arrived', S.partnerApp ? 'duochat://open' : '');
 }
 
 async function testNotifications() {
@@ -1566,7 +1608,44 @@ function updateTitle() { document.title = unread ? `(${unread}) Duo Chat` : 'Duo
    Header buttons
    ===================================================================== */
 $('btn-settings').onclick = () => showSetup(S, true);
-$('btn-test').onclick = testNotifications;
+$('btn-test').onclick = openPhoneSetup;
+
+/* ---------- Phone alerts setup sheet ---------- */
+function openPhoneSetup() {
+  if (!S || !isAdmin()) return;
+  if (!S.myTopic) { S.myTopic = 'duochat-' + randHex(10); saveSettings(); trackMe(); }
+  $('ns-topic').textContent = S.myTopic;
+  $('ns-sub').href = 'ntfy://ntfy.sh/' + encodeURIComponent(S.myTopic);
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  $('ns-play').hidden = ios; $('ns-ios').classList.toggle('primary', ios); $('ns-ios').classList.toggle('ghost', !ios);
+  if (ios) $('ns-sub').href = 'https://ntfy.sh/' + encodeURIComponent(S.myTopic);
+  $('ns-ask').hidden = true; $('ns-tips').hidden = true;
+  $('nsetup').hidden = false;
+  if (IN_APP) nativeNotifReady();
+}
+$('ns-x').onclick = () => { $('nsetup').hidden = true; updateHelper(); };
+$('ns-copy').onclick = async () => { try { await navigator.clipboard.writeText(S.myTopic); toast('Topic copied ✅'); } catch { toast(S.myTopic); } };
+$('ns-test').onclick = async () => {
+  unlockAudio();
+  const ok = await postNtfy(S.myTopic, 'Duo Chat ✅', 'Test alert — phone alerts kaam kar rahe hain!', IN_APP ? 'duochat://open' : '');
+  if (!ok) { toast('Test nahi bhej paaye — internet check karo.'); return; }
+  toast('Test bheja ✅ — 10 second mein phone check karo', 3500);
+  $('ns-ask').hidden = false; $('ns-tips').hidden = true;
+};
+$('ns-yes').onclick = () => {
+  localStorage.setItem('duochat.ntfyok', '1');
+  $('nsetup').hidden = true; updateHelper();
+  toast('Badhiya! 🎉 Ab partner ke message ka alert phone pe aayega.', 4000);
+};
+$('ns-no').onclick = () => {
+  const t = $('ns-tips'); t.hidden = false;
+  t.replaceChildren();
+  ['Yeh check karo:',
+   '• ntfy app khol ke dekho: “' + S.myTopic + '” list mein hai? Nahi hai toh step 2 dobara karo (ya + dabake topic daalo).',
+   '• Phone Settings → Apps → ntfy → Notifications: ON.',
+   '• Phone Settings → Apps → ntfy → Battery: “Unrestricted / No restrictions”.',
+   '• Phir “Test alert bhejo” dobara dabao.'].forEach(line => { const d = document.createElement('div'); d.textContent = line; t.append(d); });
+};
 $('btn-clear').onclick = async () => {
   if (isAdmin()) {
     if (!confirm('Clear the chat for BOTH of you?')) return;
@@ -1615,7 +1694,6 @@ setInterval(() => {                     // watchdog: retry pending messages / de
 /* =====================================================================
    Service worker (PWA: installable + notifications on Android)
    ===================================================================== */
-const IN_APP = !!window.Capacitor;          // running inside the Android APK
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !IN_APP) {
   navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW registration failed', err));
 }
