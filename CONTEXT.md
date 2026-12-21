@@ -1,4 +1,4 @@
-# Duo Chat: full context for the next agent
+# UsTalks (formerly Duo Chat): full context for the next agent
 
 Read this file before you change anything. It covers what the owner wants, how the app is built and why, how it is deployed, what has been tested, and the traps already found. `README.md` is the user-facing guide. This file is for whoever maintains the app.
 
@@ -33,6 +33,11 @@ Read this file before you change anything. It covers what the owner wants, how t
 16. **Rename the partner.** Tap the partner's name or avatar in the header. The nickname is local to that device.
 17. **Message time must not depend on device clocks.** The partner's laptop clock can be minutes off. Times now come from the **server clock** (see §5).
 
+18. **Rename the app to "UsTalks"** and refresh the UI (violet theme, new icon, composer pill, ⋮ menu). Internal names (`duochat.*` storage keys, channel `duochat:<room>`, mailbox salt, meta tag names, repo URL, APK `appId com.duochat.app`) were deliberately **kept**, so existing rooms, links and the installed APK keep working.
+19. **Camera:** take a photo right now and send it (📷 in the composer). Works on the partner's laptop webcam too.
+20. **Shared features go to both, admin-only stays admin-only.** Both: reply, edit own, **delete for me**, **delete for everyone (own messages only)**, emoji **reactions**, copy text, camera, gallery, rename partner, clear chat on own device. Admin only: chat wallpaper, phone alerts, invite link, save-chat toggle, clear chat for both, room changes.
+21. **Chat wallpaper (admin):** presets or the admin's own photo. It shows on **both** screens (sent as a signed admin command).
+
 > Design change: the original spec said "no database tables". Requirement 15 can't be met without server storage, so one table was added. It holds only ciphertext, and each item is deleted once it's delivered.
 
 ## 3. Live resources
@@ -41,7 +46,7 @@ Read this file before you change anything. It covers what the owner wants, how t
 |---|---|
 | Repo (public) | https://github.com/kuldeeprajora/duo-chat, branch `main` |
 | Website (GitHub Pages, legacy build from `main` root) | https://kuldeeprajora.github.io/duo-chat/ |
-| APK (always the latest) | https://github.com/kuldeeprajora/duo-chat/releases/download/latest-apk/DuoChat.apk |
+| APK (always the latest) | https://github.com/kuldeeprajora/duo-chat/releases/download/latest-apk/UsTalks.apk (the same file is also published as `DuoChat.apk`, so the old link keeps working) |
 | Supabase project | `vppqikihovlznnktemcq` (Realtime on, public channel access on). Only the **publishable** key is used, and it sits in `index.html` meta tags. The secret key is never used. |
 | Supabase DB objects | Created by `supabase-setup.sql` (already run once on 2026-12-21; safe to re-run): table `duochat_mailbox` (RLS on, no direct access for anon), RPCs `duochat_now`, `duochat_box_put`, `duochat_box_get`, `duochat_box_del`. |
 | ntfy | public https://ntfy.sh, no account. Topics are random `duochat-<hex>` names. |
@@ -52,13 +57,13 @@ Read this file before you change anything. It covers what the owner wants, how t
 | File | Purpose |
 |---|---|
 | `index.html` | **The whole app**: HTML, CSS and JS (~1500 lines). It uses supabase-js@2 from the jsdelivr CDN. |
-| `manifest.json`, `sw.js` | PWA. The service worker cache is `duochat-v2`, network-first for its own files, and has a notificationclick handler. The SW is skipped inside the APK. |
+| `manifest.json`, `sw.js` | PWA. The service worker cache is `ustalks-v3`, network-first for its own files, and has a notificationclick handler. The SW is skipped inside the APK. |
 | `icon.svg`, `icon-192.png`, `icon-512.png`, `assets/icon-only.png` | Icons. The 1024 px one is used by `@capacitor/assets` for the APK. |
 | `.github/workflows/android-apk.yml` | Builds the APK on every push to `main` and replaces the `latest-apk` release. |
 | `README.md` | User-facing setup and usage guide. |
 | `supabase-setup.sql` | Creates the mailbox table and RPC functions. Run it in the Supabase SQL Editor for a new project. |
 | `.claude/launch.json` | Local test server: `python3 -m http.server 8765 --bind 127.0.0.1`. |
-| `DuoChat.apk`, `DuoChat.zip` | Local copies only (git-ignored). |
+| `UsTalks.apk`, `UsTalks.zip`, `screenshots/` | Local copies only (git-ignored). |
 
 ## 5. How `index.html` works
 
@@ -70,13 +75,14 @@ Read this file before you change anything. It covers what the owner wants, how t
 - `myId` is random **per page load** and is the presence key.
 - **Admin** = the creator of the room. On creation, an **ECDSA P-256** key pair is generated with WebCrypto and stored in `localStorage['duochat.adminkey.v1']`.
 - The admin's public key `{x,y}` travels in the invite link (field `a`) and in presence meta (`apub`). A member who rejoins by typing the Room ID learns it TOFU from the admin's presence.
-- **Admin commands are signed**: `t` = `config` | `clear` | `move`, with `room` and an increasing `v`. They are replay-protected per type through `duochat.lastv.<room>.<type>`. The member rejects anything unsigned or forged. The admin's other devices verify with the admin's own key. A "📱 Use admin on my other device" link exists for that.
+- **Admin commands are signed**: `t` = `config` | `clear` | `move` | `wall`, with `room` and an increasing `v`. They are replay-protected per type through `duochat.lastv.<room>.<type>`. The member rejects anything unsigned or forged. The admin's other devices verify with the admin's own key. A "📱 Use admin on my other device" link exists for that.
 
 ### localStorage / sessionStorage keys
 - `duochat.settings.v1`: name, room, server, role, ntfy topics, smart-ping.
 - `duochat.cfg.<room>`: `{saveChat, v}`, the room config set by the admin.
 - `duochat.history.<room>`: messages. These go in **localStorage** when Save chat is ON, and in **sessionStorage** when it is OFF. `MAX_HISTORY` = 500.
-- `duochat.adminkey.v1`, `duochat.lastv.*`, `duochat.admincmd.clear.*`, `duochat.peer.*` (last-seen), `duochat.dismiss.*` (helper bar).
+- `duochat.wall.<room>`: `{v, id, img}` current wallpaper (`id` = preset key or `photo`).
+- `duochat.adminkey.v1`, `duochat.lastv.*`, `duochat.admincmd.clear.*`, `duochat.admincmd.wall.*` (re-sent when the partner comes online), `duochat.peer.*` (last-seen), `duochat.dismiss.*` (helper bar).
 
 ### Realtime channel (one per room)
 Broadcast uses `self:false, ack:true`. Events:
@@ -89,6 +95,8 @@ Broadcast uses `self:false, ack:true`. Events:
 | `typing` | `{name, typing}` |
 | `edit` / `eack` | `{id, text, editedAt}` / ack of that edit |
 | (msg/img fields) | optional `reply: {id, name, text≤150, img}`, the quoted message |
+| `del` / `dack` | `{id}`: delete-for-everyone of the sender's own message / its ack |
+| `react` | `{id, e, at}`: my reaction (one of `REACTS`, or `''` to remove) |
 | `admin` | a signed admin command |
 | presence `sync` | meta `{name, visible, at, topic, role, apub}` |
 
@@ -107,8 +115,24 @@ Broadcast uses `self:false, ack:true`. Events:
 - If the RPCs are missing (`boxOk=false`), the app silently falls back to Realtime-only behaviour.
 - Mailbox items expire after 30 days (purged on each put).
 
+### Message menu, delete, reactions (both roles)
+- Long-press (touch, 480 ms), right-click, or the `⋯` hover button opens a bottom sheet (`#sheet`, built by `openSheet`): reaction row, Reply, Copy, Edit (own), Delete for me, Delete for everyone (own, not yet deleted). The ✏️ in the meta line was removed; Edit lives in this menu.
+- **Delete for everyone:** `wipe(m)` turns the message into a tombstone (`deleted:true`, text/img/reply removed) on both sides ("🚫 This message was deleted"). Sent as `del`; retried on presence join until `dack`; stored in the mailbox as `d-<id>` if not acked in 6 s or partner offline. The receiver only wipes messages that are **not its own** (`!mine`), so nobody can delete the other person's message. `deadIds` covers a delete arriving before the message.
+- **Delete for me:** removes the message locally only.
+- **Reactions:** `m.rMe` / `m.rPeer` (+ `…At`). Sent as `react`; mailbox `r-<id>` if the partner is offline. Not retried otherwise.
+
+### Wallpaper (admin)
+- ⋮ → Chat wallpaper → presets (`WALLS`) or "Apni photo" (compressed to ≤ 60k chars of data URL so one signed broadcast fits). `setWall` stores it, applies it to `#msgs`, and broadcasts a signed `wall` command, which `syncAdminState` re-sends whenever the partner comes online.
+
+### Camera
+- `openCamera()` uses `getUserMedia` (rear camera on touch devices, webcam on computers) in the full-screen `#cam` overlay with shutter, flip (shown only if there are 2+ cameras) and close. The frame goes to the normal photo preview, whose Cancel becomes "↺ Retake". If `getUserMedia` is missing or fails (not a permission denial), it falls back to `<input capture="environment">`.
+- APK: the workflow adds `android.permission.CAMERA`; Capacitor's WebChromeClient asks for it at runtime.
+
+### Header
+- Only avatar, name/status and a ⋮ button. The ⋮ sheet (`openMainMenu`) holds: wallpaper, phone alerts, invite (admin); rename partner, settings, clear chat (both; admin = for both).
+
 ### Phone alerts (admin)
-- **App closed:** ntfy push. The 🔔 header button (and the helper bar until confirmed) opens the **setup sheet** `#nsetup`, with 3 steps: install the ntfy app (Play Store / App Store link) → `ntfy://ntfy.sh/<topic>` deep link to subscribe (with copy-topic fallback) → send a test → "Haan, aa gaya" sets `duochat.ntfyok=1`, which hides the prompt. "Nahi aaya" shows Android troubleshooting tips.
+- **App closed:** ntfy push. ⋮ → Phone alerts (and the helper bar until confirmed) opens the **setup sheet** `#nsetup`, with 3 steps: install the ntfy app (Play Store / App Store link) → `ntfy://ntfy.sh/<topic>` deep link to subscribe (with copy-topic fallback) → send a test → "Haan, aa gaya" sets `duochat.ntfyok=1`, which hides the prompt. "Nahi aaya" shows Android troubleshooting tips.
 - **Inside the APK:** `notify()` uses `@capacitor/local-notifications` (asks permission on first chat open). Browser `Notification` doesn't exist in the Android WebView.
 - **Tap a push → open the APK:** the build adds an intent-filter for scheme `duochat` to MainActivity. The admin's presence meta carries `app: true`. The member remembers it in `S.partnerApp` and sends ntfy `click: duochat://open`; otherwise the click goes to the website URL.
 - The old `testNotifications()` still exists, but nothing calls it now.
@@ -142,7 +166,7 @@ Broadcast uses `self:false, ack:true`. Events:
 2. `gradle/actions/setup-gradle@v4` for caching, and `assembleDebug` retries once after 60 s. Maven Central sometimes returns 429.
 3. Builds a Capacitor 7 project in `build/`: copies the web files to `www`, installs `@capacitor/core|cli|android|keyboard@7`, writes `capacitor.config.json` (`adjustMarginsForEdgeToEdge: auto`, Keyboard `resize: native`, `resizeOnFullScreen: true`), `cap add android`, `capacitor-assets generate`, `cap sync`.
 4. `versionCode` = run number, so each APK installs as an update. It is signed with the fixed keystore from the secret.
-5. `gh release delete latest-apk` then `gh release create latest-apk DuoChat.apk`.
+5. `gh release delete latest-apk` then `gh release create latest-apk DuoChat.apk UsTalks.apk` (same file twice). App name `UsTalks`, appId unchanged (`com.duochat.app`) so it installs over the old app. The manifest gets the `CAMERA` permission.
 
 Inside the APK, `IN_APP = !!window.Capacitor`: no service worker, and links use `duochat-public-url`.
 
@@ -164,7 +188,10 @@ The website updates automatically through Pages about a minute after each push.
 
 **Verified earlier:** messages both ways and ticks to Seen; typing; presence; signed config and clear; rejection of forged commands; room move; rejoin by Room ID with TOFU key; one-click invite; missed messages, edits and photos delivered after reconnect; admin-only notifications (partner → admin ntfy ping with generic text; admin → no ping); edit sync; photo send both ways (a 2400×1800 photo compressed to 195 KB in 5 chunks); keyboard fix with a mocked plugin in a phone-sized viewport.
 
+**Verified 2026-12-21 (UsTalks update, real Supabase, two origins):** delete for everyone both live and with the partner offline (via mailbox `d-`); the partner's menu has no "Delete for everyone" on the admin's messages; reactions both ways; wallpaper preset and own-photo wallpaper reach the partner; header ⋮ menu differs for admin and member; camera flow (with a fake video stream): shutter → preview → Retake/Send → received; laptop view with hover ↩/⋯ buttons. Screenshots are in `screenshots/` (local, in the zip).
+
 **Not verified:**
+- The real camera on a phone or laptop (only a fake stream was used), and the camera permission inside the APK.
 - Phone alert flow on a real phone: ntfy deep link subscribe, duochat:// opening the APK, native notifications in the APK.
 - The APK on a real phone (install, keyboard fix, background behaviour).
 - A real ntfy push arriving on the owner's phone.
@@ -172,7 +199,7 @@ The website updates automatically through Pages about a minute after each push.
 - The helper bar, because notification permission was denied in the test browser.
 
 ## 9. Ideas not built yet
-Delete-for-everyone, voice notes, read receipts per photo, end-to-end encryption of payloads with a key derived from the Room ID (would also protect against anyone who learns the room name), and a desktop EXE (wrap the site with Tauri or Electron, or simply "Install app" from Chrome/Edge).
+Voice notes, read receipts per photo, end-to-end encryption of payloads with a key derived from the Room ID (would also protect against anyone who learns the room name), and a desktop EXE (wrap the site with Tauri or Electron, or simply "Install app" from Chrome/Edge).
 
 ## 10. Rules to keep
 - Never store plaintext in the mailbox. Always `seal()` first.

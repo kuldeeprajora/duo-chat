@@ -1,7 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#00a884"/>
-  <path d="M256 112c-92 0-166 62-166 140 0 40 20 76 52 101l-14 61 66-33c19 7 40 11 62 11 92 0 166-62 166-140S348 112 256 112z" fill="#fff"/>
-  <circle cx="186" cy="252" r="22" fill="#00a884"/>
-  <circle cx="256" cy="252" r="22" fill="#00a884"/>
-  <circle cx="326" cy="252" r="22" fill="#00a884"/>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c6cff"/><stop offset="1" stop-color="#c06cf0"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <path d="M206 128c-70 0-126 47-126 106 0 30 15 57 39 76l-10 46 50-25c14 5 30 8 47 8 70 0 126-47 126-105S276 128 206 128z" fill="#fff" fill-opacity=".55"/>
+  <path d="M306 186c70 0 126 47 126 106 0 30-15 57-39 76l10 46-50-25c-14 5-30 8-47 8-70 0-126-47-126-105s56-106 126-106z" fill="#fff"/>
+  <path d="M306 330s-40-24-40-50a21 21 0 0 1 40-9 21 21 0 0 1 40 9c0 26-40 50-40 50z" fill="#a86cf5"/>
 </svg>

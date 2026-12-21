@@ -4,18 +4,18 @@
 <meta charset="UTF-8">
 <!-- interactive-widget=resizes-content: Android Chrome shrinks the layout when the keyboard opens -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#202c33">
+<meta name="theme-color" content="#171a2b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Duo Chat">
+<meta name="apple-mobile-web-app-title" content="UsTalks">
 <meta name="robots" content="noindex, nofollow">
 <!-- Change this if you host the site somewhere else -->
 <meta name="duochat-public-url" content="https://kuldeeprajora.github.io/duo-chat/">
 <!-- Optional: built-in Supabase server. If filled, nobody has to type URL/key; only name + Room ID. -->
 <meta name="duochat-default-url" content="https://vppqikihovlznnktemcq.supabase.co">
 <meta name="duochat-default-key" content="sb_publishable_rliiC9Be6jP812N2pOUJTw_ovHnYiu8">
-<title>Duo Chat</title>
+<title>UsTalks</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -24,9 +24,10 @@
 <style>
   /* ================= Theme ================= */
   :root{
-    --bg:#0b141a; --panel:#111b21; --header:#202c33; --in:#202c33; --out:#005c4b;
-    --text:#e9edef; --muted:#8696a0; --accent:#00a884; --accent2:#53bdeb;
-    --danger:#f15c6d; --border:#2a3942; --input:#2a3942;
+    --bg:#0d0f17; --panel:#121522; --header:#171a2b; --in:#1f2336; --out:#5a4bd6;
+    --text:#eef0ff; --muted:#8b90a8; --accent:#7c6cff; --accent2:#7dd3fc;
+    --danger:#ff6b81; --border:#262a40; --input:#1d2133;
+    --grad:linear-gradient(135deg,#7c6cff,#c06cf0); --peer:#ffb86b; --me:#d4ceff;
     --app-h:100vh; --app-top:0px;
   }
   @supports (height:100dvh){ :root{ --app-h:100dvh; } }
@@ -59,7 +60,7 @@
   .field-row{ display:flex; gap:8px; }
   .field-row input{ flex:1; min-width:0; }
   .btn{ border:0; border-radius:10px; padding:11px 14px; background:var(--input); font-weight:600; white-space:nowrap; }
-  .btn.primary{ background:var(--accent); color:#04130f; width:100%; margin-top:18px; font-size:16px; }
+  .btn.primary{ background:var(--grad); color:#fff; width:100%; margin-top:18px; font-size:16px; }
   .btn.ghost{ background:transparent; border:1px solid var(--border); }
   .btn.danger{ color:var(--danger); background:transparent; border:1px solid #4a2a30; }
   .btn-line{ display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
@@ -71,12 +72,12 @@
   details summary{ cursor:pointer; color:var(--text); font-weight:600; padding:2px 0; }
   details ol{ padding-left:18px; margin:8px 0 0; } details li{ margin:5px 0; }
   code{ background:var(--bg); padding:1px 5px; border-radius:5px; font-size:12px; color:#d1d7db; }
-  .role{ font-size:13px; padding:8px 11px; border-radius:10px; background:#12302a; color:#7ee6c8; }
+  .role{ font-size:13px; padding:8px 11px; border-radius:10px; background:#1f1b46; color:var(--me); }
   .role.member{ background:#2b2a1d; color:#f7d77b; }
   .lock{ font-size:11px; color:#f7d77b; margin-left:4px; }
   .pick{ display:flex; gap:8px; margin-bottom:10px; }
   .pick .btn{ flex:1; white-space:normal; border:1px solid var(--border); background:transparent; }
-  .pick .btn.on{ background:var(--accent); color:#04130f; border-color:var(--accent); }
+  .pick .btn.on{ background:var(--accent); color:#fff; border-color:var(--accent); }
   .room-box{ margin-top:14px; padding:10px 12px 12px; border:1px solid var(--border); border-radius:12px; }
   .room-title{ font-size:13px; font-weight:600; }
   input:disabled{ opacity:.55; cursor:not-allowed; }
@@ -84,9 +85,9 @@
   .err{ color:var(--danger); font-size:13px; margin-top:10px; white-space:pre-line; }
 
   /* ================= Chat header ================= */
-  header{ display:flex; align-items:center; gap:10px; background:var(--header);
+  header{ display:flex; align-items:center; gap:10px; background:var(--header); border-bottom:1px solid var(--border);
     padding:calc(8px + env(safe-area-inset-top)) 8px 8px 8px; min-height:58px; }
-  .avatar{ width:40px; height:40px; border-radius:50%; background:#6b7c85; display:grid; place-items:center;
+  .avatar{ width:40px; height:40px; border-radius:50%; background:var(--grad); display:grid; place-items:center;
     font-weight:700; font-size:17px; flex:none; position:relative; color:#fff; }
   .avatar .dot{ position:absolute; right:0; bottom:0; width:11px; height:11px; border-radius:50%;
     background:#667781; border:2px solid var(--header); }
@@ -102,32 +103,32 @@
 
   #conn{ font-size:12.5px; text-align:center; padding:5px 10px; background:#3b3420; color:#f7d77b; }
   #conn.bad{ background:#3d2227; color:#ffb4bd; }
-  .helper{ display:flex; align-items:center; gap:8px; padding:7px 10px; background:#12302a; color:#d1f5ea; font-size:13px; }
+  .helper{ display:flex; align-items:center; gap:8px; padding:7px 10px; background:#1f1b46; color:#e4e0ff; font-size:13px; }
   .helper span{ flex:1; }
-  .helper a{ color:#7ee6c8; }
-  .hbtn{ border:0; border-radius:8px; padding:6px 10px; background:var(--accent); color:#04130f; font-weight:600; white-space:nowrap; }
+  .helper a{ color:var(--me); }
+  .hbtn{ border:0; border-radius:8px; padding:6px 10px; background:var(--accent); color:#fff; font-weight:600; white-space:nowrap; }
   .hbtn:empty{ display:none; }
-  .hx{ border:0; background:transparent; color:#8fb8ad; font-size:14px; padding:4px; }
+  .hx{ border:0; background:transparent; color:#a9a3d9; font-size:14px; padding:4px; }
 
   /* ================= Messages ================= */
   #msgs{ flex:1; overflow-y:auto; overscroll-behavior:contain; padding:10px 10px 6px;
     background-color:var(--bg);
-    background-image:radial-gradient(#ffffff08 1px, transparent 1px); background-size:22px 22px; }
+    background-image:radial-gradient(#ffffff0a 1px, transparent 1px); background-size:22px 22px; background-attachment:local; }
   .empty{ margin:30px auto; max-width:330px; text-align:center; font-size:13px; color:#d1d7db;
-    background:#182229; border-radius:10px; padding:12px 14px; }
-  .empty b{ color:#ffd279; }
+    background:#1d2133dd; border-radius:14px; padding:12px 14px; }
+  .empty b{ color:var(--peer); }
   .day{ text-align:center; margin:10px 0; }
-  .day span{ background:#182229; color:var(--muted); font-size:12px; padding:5px 12px; border-radius:8px; }
+  .day span{ background:#1d2133cc; backdrop-filter:blur(6px); color:var(--muted); font-size:12px; padding:5px 12px; border-radius:8px; }
   .row{ display:flex; margin:2px 0; }
   .row.mine{ justify-content:flex-end; }
-  .bubble{ max-width:min(78%, 560px); padding:6px 9px 6px; border-radius:10px; background:var(--in);
+  .bubble{ max-width:min(78%, 560px); padding:7px 10px 6px; border-radius:16px; background:var(--in);
     box-shadow:0 1px 1px #0005; position:relative; word-wrap:break-word; overflow-wrap:anywhere; }
-  .row.mine .bubble{ background:var(--out); }
+  .row.mine .bubble{ background:linear-gradient(135deg,#6656e8,#8a55e0); }
   .row.first .bubble{ margin-top:6px; }
-  .row.first:not(.mine) .bubble{ border-top-left-radius:2px; }
-  .row.first.mine .bubble{ border-top-right-radius:2px; }
-  .bubble .name{ font-size:12.5px; font-weight:600; color:#ffd279; margin-bottom:1px; }
-  .row.mine .bubble .name{ color:#7ee6c8; }
+  .row.first:not(.mine) .bubble{ border-top-left-radius:5px; }
+  .row.first.mine .bubble{ border-top-right-radius:5px; }
+  .bubble .name{ font-size:12.5px; font-weight:600; color:var(--peer); margin-bottom:1px; }
+  .row.mine .bubble .name{ color:var(--me); }
   .bubble .text{ white-space:pre-wrap; }
   .bubble .text a{ color:var(--accent2); }
   .bubble .meta{ float:right; margin:6px 0 -3px 10px; font-size:11px; color:#ffffff99; display:flex; gap:3px; align-items:center; }
@@ -139,11 +140,11 @@
     cursor:pointer; opacity:0; transition:opacity .12s; margin:0 6px; font-size:14px; flex:none; }
   .row:hover .reply-btn, .reply-btn:focus{ opacity:1; }
   @media (hover:none){ .reply-btn{ display:none; } }
-  .quote{ display:block; background:#0000002e; border-left:4px solid #ffd279; border-radius:6px; padding:4px 8px; margin:2px 0 5px;
+  .quote{ display:block; background:#0000002e; border-left:4px solid var(--peer); border-radius:6px; padding:4px 8px; margin:2px 0 5px;
     font-size:13px; cursor:pointer; max-width:100%; overflow:hidden; }
-  .quote.me{ border-left-color:#7ee6c8; }
-  .quote b{ display:block; font-size:12.5px; color:#ffd279; }
-  .quote.me b{ color:#7ee6c8; }
+  .quote.me{ border-left-color:var(--me); }
+  .quote b{ display:block; font-size:12.5px; color:var(--peer); }
+  .quote.me b{ color:var(--me); }
   .quote span{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:#ffffffb8; white-space:pre-wrap; word-break:break-word; }
   .row.flash .bubble{ animation:flash 1.2s ease; }
   @keyframes flash{ 0%,60%{ box-shadow:0 0 0 3px var(--accent); } 100%{ box-shadow:none; } }
@@ -163,14 +164,16 @@
   .chat-wrap{ position:relative; flex:1; display:flex; flex-direction:column; min-height:0; }
 
   /* ================= Composer ================= */
-  footer{ display:flex; align-items:flex-end; gap:8px; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); background:var(--panel); }
-  #input{ flex:1; resize:none; border:0; outline:none; border-radius:22px; background:var(--input); color:var(--text);
-    padding:11px 16px; font:inherit; font-size:16px; /* 16px prevents iOS zoom */ max-height:140px; line-height:1.35; }
-  #send{ width:46px; height:46px; border-radius:50%; border:0; background:var(--accent); display:grid; place-items:center; flex:none; }
-  #send svg{ width:22px; height:22px; fill:#04130f; margin-left:2px; }
+  footer{ display:flex; align-items:flex-end; gap:8px; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); background:var(--panel); border-top:1px solid var(--border); }
+  .composer{ flex:1; min-width:0; display:flex; align-items:flex-end; background:var(--input); border-radius:24px; border:1px solid var(--border); }
+  .composer:focus-within{ border-color:#7c6cff88; }
+  .composer .icon-btn{ width:44px; height:44px; }
+  #input{ flex:1; min-width:0; resize:none; border:0; outline:none; border-radius:22px; background:transparent; color:var(--text);
+    padding:11px 4px; font:inherit; font-size:16px; /* 16px prevents iOS zoom */ max-height:140px; line-height:1.35; }
+  #send{ width:46px; height:46px; border-radius:50%; border:0; background:var(--grad); box-shadow:0 4px 14px #7c6cff55; display:grid; place-items:center; flex:none; }
+  #send svg{ width:22px; height:22px; fill:#fff; margin-left:2px; }
   #send:disabled{ opacity:.45; }
-  #attach{ width:46px; height:46px; }
-  .photo{ display:block; max-width:min(300px, 100%); max-height:340px; border-radius:8px; margin:2px 0 4px; cursor:zoom-in; background:#0003; }
+  .photo{ display:block; width:auto; height:auto; max-width:min(300px, 66vw); max-height:340px; border-radius:8px; margin:2px 0 4px; cursor:zoom-in; background:#0003; }
   .photo-gone{ font-size:13px; color:var(--muted); font-style:italic; padding:4px 0; }
   .overlay{ position:fixed; inset:0; background:#000d; z-index:60; display:flex; align-items:center; justify-content:center; padding:16px; }
   .overlay[hidden]{ display:none; }
@@ -182,7 +185,7 @@
   .ns-box{ gap:12px; max-height:92vh; overflow:auto; }
   .ns-head{ display:flex; align-items:center; justify-content:space-between; font-size:17px; }
   .ns-step{ display:flex; gap:10px; align-items:flex-start; font-size:14.5px; line-height:1.4; }
-  .ns-n{ flex:none; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#04130f; display:grid; place-items:center; font-weight:700; }
+  .ns-n{ flex:none; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#fff; display:grid; place-items:center; font-weight:700; }
   .ns-btns{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
   .ns-btns .btn{ margin-top:0; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; padding:9px 14px; }
   .ns-mini{ padding:3px 8px !important; font-size:12px; margin:0 !important; }
@@ -193,6 +196,48 @@
   #toast{ position:fixed; left:50%; bottom:calc(90px + env(safe-area-inset-bottom)); transform:translateX(-50%);
     background:#e9edef; color:#111b21; padding:10px 14px; border-radius:10px; font-size:13.5px;
     max-width:min(92vw,440px); box-shadow:0 4px 18px #000a; z-index:50; white-space:pre-line; text-align:left; }
+
+  /* ================= UsTalks additions ================= */
+  .brand img{ box-shadow:0 6px 20px #7c6cff55; }
+  .brand h1{ background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; font-size:24px; letter-spacing:.3px; }
+  /* message actions */
+  .acts{ align-self:center; display:flex; gap:4px; margin:0 6px; opacity:0; transition:opacity .12s; }
+  .row:hover .acts, .acts:focus-within{ opacity:1; }
+  .acts .reply-btn{ opacity:1; margin:0; }
+  @media (hover:none){ .acts{ display:none; } .bubble{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; } }
+  .deleted{ font-style:italic; color:#ffffffa0; }
+  .row.has-r{ margin-bottom:14px; }
+  .reacts{ position:absolute; bottom:-14px; left:8px; background:#2a2f48; border:2px solid var(--bg); border-radius:12px; padding:0 6px; font-size:13px; line-height:20px; white-space:nowrap; cursor:pointer; }
+  .row.mine .reacts{ left:auto; right:8px; }
+  /* bottom sheet (message menu, header menu, wallpaper) */
+  .sheet{ align-items:flex-end; padding:0; background:#0009; }
+  .sheet-box{ background:var(--header); width:min(520px,100%); border-radius:20px 20px 0 0; padding:10px 10px calc(14px + env(safe-area-inset-bottom)); box-shadow:0 -10px 30px #0008; max-height:85vh; overflow:auto; }
+  .sheet-box::before{ content:''; display:block; width:40px; height:4px; border-radius:2px; background:#ffffff30; margin:2px auto 10px; }
+  @media (min-width:700px){ .sheet{ align-items:center; } .sheet-box{ border-radius:18px; } }
+  .sheet-title{ font-size:13px; color:var(--muted); padding:2px 10px 8px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .sheet-item{ display:flex; align-items:center; gap:14px; width:100%; border:0; background:transparent; padding:13px 12px; border-radius:12px; font-size:15.5px; text-align:left; }
+  .sheet-item:hover, .sheet-item:active{ background:#ffffff0d; }
+  .sheet-item .si{ width:24px; text-align:center; font-size:18px; }
+  .sheet-item.red{ color:var(--danger); }
+  .sheet-item small{ display:block; color:var(--muted); font-size:12px; }
+  .rpick{ display:flex; justify-content:space-around; background:#ffffff08; border-radius:16px; padding:6px; margin-bottom:6px; }
+  .rpick button{ border:0; background:transparent; font-size:26px; width:46px; height:46px; border-radius:50%; transition:transform .1s; }
+  .rpick button:active{ transform:scale(1.25); }
+  .rpick button.on{ background:#7c6cff44; }
+  /* camera */
+  .cam{ background:#000; padding:0; flex-direction:column; z-index:70; }
+  #cam-video{ flex:1; width:100%; min-height:0; object-fit:contain; background:#000; }
+  #cam-video.front{ transform:scaleX(-1); }
+  .cam-bar{ display:flex; align-items:center; justify-content:space-around; width:100%; padding:18px 10px calc(22px + env(safe-area-inset-bottom)); background:#000; }
+  .cam-btn{ width:52px; height:52px; border-radius:50%; border:0; background:#ffffff1f; color:#fff; font-size:22px; display:grid; place-items:center; }
+  .shutter{ width:74px; height:74px; border-radius:50%; border:5px solid #fff; background:#ffffff30; }
+  .shutter:active{ background:#fff; }
+  /* wallpaper picker */
+  .wp-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; padding:4px 6px 10px; }
+  .wp{ aspect-ratio:3/5; border-radius:12px; border:2px solid transparent; cursor:pointer; position:relative; overflow:hidden; background-size:cover; background-position:center; }
+  .wp.on{ border-color:#fff; }
+  .wp span{ position:absolute; left:0; right:0; bottom:0; font-size:11px; text-align:center; background:#0008; padding:3px 0; }
+  .wp.photo{ display:grid; place-items:center; background:#ffffff10; font-size:26px; }
 </style>
 </head>
 <body>
@@ -201,7 +246,7 @@
   <!-- ===================== SETUP / JOIN SCREEN ===================== -->
   <section id="setup" class="screen" hidden>
     <div class="card">
-      <div class="brand"><img src="icon.svg" alt=""><h1>Duo Chat</h1></div>
+      <div class="brand"><img src="icon.svg" alt=""><h1>UsTalks</h1></div>
       <p class="sub">Private 2-person real-time chat. Nothing is stored on any server — messages live only in this browser tab.</p>
 
       <form id="setup-form" autocomplete="off" novalidate>
@@ -284,22 +329,14 @@
   <!-- ===================== CHAT SCREEN ===================== -->
   <section id="chat" class="screen" hidden>
     <header>
-      <button class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">
-        <svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.3 7.3 0 0 0-1.7-1L14.4 2.4a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4L9 5.1a7.3 7.3 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.7c0 .2.2.4.5.4h4c.3 0 .5-.2.5-.4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
-      </button>
+      <span style="width:4px"></span>
       <div class="avatar" id="peer-avatar" title="Tap to rename"><span id="peer-initial">?</span><i class="dot"></i></div>
       <div class="who" id="peer-who" title="Tap to rename your partner">
         <div class="nm" id="peer-name">Partner</div>
         <div class="st" id="peer-status">connecting…</div>
       </div>
-      <button class="icon-btn" id="btn-invite" title="Copy invite link" aria-label="Copy invite link">
-        <svg viewBox="0 0 24 24"><path d="M15 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z"/></svg>
-      </button>
-      <button class="icon-btn" id="btn-test" title="Test notification" aria-label="Test notification">
-        <svg viewBox="0 0 24 24"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
-      </button>
-      <button class="icon-btn" id="btn-clear" title="Clear chat" aria-label="Clear chat">
-        <svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+      <button class="icon-btn" id="btn-menu" title="Menu" aria-label="Menu">
+        <svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
       </button>
     </header>
     <div id="conn" hidden></div>
@@ -326,11 +363,17 @@
       <button id="edit-cancel" class="hx" aria-label="Cancel edit">✕</button>
     </div>
     <footer>
-      <button id="attach" class="icon-btn" title="Send photo" aria-label="Send photo">
-        <svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/></svg>
-      </button>
+      <div class="composer">
+        <button id="attach" class="icon-btn" title="Gallery se photo" aria-label="Send photo from gallery">
+          <svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/></svg>
+        </button>
+        <textarea id="input" rows="1" placeholder="Message" enterkeyhint="send" autocomplete="off" maxlength="4000"></textarea>
+        <button id="camera" class="icon-btn" title="Camera se photo khicho" aria-label="Take a photo">
+          <svg viewBox="0 0 24 24"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>
+        </button>
+      </div>
       <input id="file" type="file" accept="image/*" hidden>
-      <textarea id="input" rows="1" placeholder="Message" enterkeyhint="send" autocomplete="off" maxlength="4000"></textarea>
+      <input id="file-cam" type="file" accept="image/*" capture="environment" hidden>
       <button id="send" aria-label="Send" disabled>
         <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
       </button>
@@ -367,9 +410,20 @@
         <code id="ns-topic"></code> <button id="ns-copy" class="btn ghost ns-mini" type="button">Copy</button></div></div></div>
     <div class="ns-step"><span class="ns-n">3</span><div><b>Test karo</b>
       <div class="ns-btns"><button id="ns-test" class="btn primary" type="button">Test alert bhejo</button></div>
-      <div id="ns-ask" hidden><div class="hint" style="margin:6px 0">Phone pe “Duo Chat ✅” alert aaya?</div>
+      <div id="ns-ask" hidden><div class="hint" style="margin:6px 0">Phone pe “UsTalks ✅” alert aaya?</div>
         <div class="ns-btns"><button id="ns-yes" class="btn primary" type="button">Haan, aa gaya ✅</button><button id="ns-no" class="btn ghost" type="button">Nahi aaya</button></div></div>
       <div id="ns-tips" class="hint" hidden></div></div></div>
+  </div>
+</div>
+<!-- Bottom sheet: message menu / header menu / wallpaper picker -->
+<div id="sheet" class="overlay sheet" hidden><div class="sheet-box" id="sheet-box"></div></div>
+<!-- Camera -->
+<div id="cam" class="overlay cam" hidden>
+  <video id="cam-video" autoplay playsinline muted></video>
+  <div class="cam-bar">
+    <button id="cam-close" class="cam-btn" aria-label="Close camera">✕</button>
+    <button id="cam-shot" class="shutter" aria-label="Take photo"></button>
+    <button id="cam-flip" class="cam-btn" aria-label="Switch camera">🔄</button>
   </div>
 </div>
 <!-- Full-size photo viewer -->
@@ -503,6 +557,8 @@ async function syncAdminState() {
   await sendConfig();
   const clear = localStorage.getItem('duochat.admincmd.clear.' + S.room);
   if (clear) { try { await bcast('admin', JSON.parse(clear)); } catch {} }
+  const wall = localStorage.getItem('duochat.admincmd.wall.' + S.room);
+  if (wall) { try { await bcast('admin', JSON.parse(wall)); } catch {} }
 }
 
 async function onAdmin(p) {
@@ -522,6 +578,11 @@ async function onAdmin(p) {
     if (changed) toast(d.saveChat ? '💾 Admin turned ON chat saving' : '🔒 Admin turned OFF chat saving — chat disappears when closed');
   } else if (cmd.t === 'clear') {
     clearUpTo(cmd.v); toast('🧹 Admin cleared the chat');
+  } else if (cmd.t === 'wall') {
+    const id = String(d.id || 'def'), img = typeof d.img === 'string' ? d.img : '';
+    if (!(id in WALLS) && !(id === 'photo' && img.length <= 80000 && IMG_RE.test(img))) return;
+    try { localStorage.setItem(wallKey(), JSON.stringify({ v:cmd.v, id, img: id === 'photo' ? img : '' })); } catch {}
+    applyWall(); if (!isAdmin()) toast('🖼️ Admin ne naya wallpaper lagaya');
   } else if (cmd.t === 'move' && d.url && d.key && d.room) {
     S = Object.assign({}, S, { url:String(d.url), key:String(d.key), room:String(d.room) });
     saveSettings(); loadCfg(); loadHistory();
@@ -667,10 +728,7 @@ document.querySelectorAll('#role-pick .btn').forEach(b => b.onclick = () => { fo
 
 function showChat() {
   $('setup').hidden = true; $('chat').hidden = false;
-  $('btn-invite').hidden = !isAdmin();
-  $('btn-test').hidden = !isAdmin();
-  $('btn-clear').title = isAdmin() ? 'Clear chat for both' : 'Clear chat on this device';
-  updateEmptyText(); renderPeer(); scrollToBottom(); updateHelper();
+  updateEmptyText(); renderPeer(); applyWall(); scrollToBottom(); updateHelper();
   if (IN_APP && isAdmin()) nativeNotifReady();   // Android: ask once for notification permission
 }
 
@@ -696,7 +754,7 @@ $('helper-btn').onclick = async () => {
   unlockAudio();
   if (step === 'notif') {
     try { await Notification.requestPermission(); } catch {}
-    if (Notification.permission === 'granted') { notify('Duo Chat', '✅ Alerts are on!'); }
+    if (Notification.permission === 'granted') { notify('UsTalks', '✅ Alerts are on!'); }
     else localStorage.setItem('duochat.dismiss.notif', '1');
   } else if (step === 'phone') {
     openPhoneSetup(); return;
@@ -839,12 +897,17 @@ function appendNode(m, prev) {
   const t = document.createElement('div'); t.className = 'text';
   fillText(t, m); b.append(t);
   const ico = document.createElement('span'); ico.className = 'swipe-ico'; ico.textContent = '↩';
+  const acts = document.createElement('div'); acts.className = 'acts';
   const rb = document.createElement('button'); rb.className = 'reply-btn'; rb.textContent = '↩'; rb.title = 'Reply';
   rb.setAttribute('aria-label', 'Reply'); rb.onclick = ev => { ev.stopPropagation(); startReply(m.id); };
-  if (m.mine) row.append(ico, rb, b); else row.append(ico, b, rb);
+  const mb = document.createElement('button'); mb.className = 'reply-btn'; mb.textContent = '⋯'; mb.title = 'More (react, edit, delete…)';
+  mb.setAttribute('aria-label', 'Message options'); mb.onclick = ev => { ev.stopPropagation(); openMsgMenu(m.id); };
+  if (m.mine) acts.append(mb, rb); else acts.append(rb, mb);
+  if (m.mine) row.append(ico, acts, b); else row.append(ico, b, acts);
   row.dataset.id = m.id;
   listEl.append(row);
   nodeById.set(m.id, row);
+  paintReacts(m);
   if (m.mine) paintTick(m);
 }
 
@@ -854,11 +917,12 @@ function fillText(t, m) {
   const meta = document.createElement('span'); meta.className = 'meta';
   if (m.editedAt) { const e = document.createElement('span'); e.className = 'edited'; e.textContent = 'edited'; meta.append(e); }
   const time = document.createElement('span'); time.textContent = hhmm(m.ts); meta.append(time);
+  if (m.deleted) {
+    const d = document.createElement('span'); d.className = 'deleted';
+    d.textContent = m.mine ? '🚫 You deleted this message' : '🚫 This message was deleted';
+    t.append(d, meta); return;
+  }
   if (m.mine) {
-    const eb = document.createElement('button'); eb.className = 'edit-btn'; eb.textContent = '✏️';
-    eb.title = 'Edit message'; eb.setAttribute('aria-label', 'Edit message');
-    eb.onclick = ev => { ev.stopPropagation(); startEdit(m.id); };
-    meta.append(eb);
     const tk = document.createElement('span'); tk.className = 'tick'; meta.append(tk);
   }
   if (m.reply && m.reply.id) {
@@ -867,7 +931,7 @@ function fillText(t, m) {
     const q = document.createElement('div'); q.className = 'quote' + (mineQ ? ' me' : '');
     const qb = document.createElement('b'); qb.textContent = mineQ ? 'You' : peerLabel(orig ? orig.name : r.name);
     const qs = document.createElement('span');
-    const src = orig ? ((orig.kind === 'image' ? '📷 ' : '') + (orig.text || (orig.kind === 'image' ? 'Photo' : ''))) : ((r.img ? '📷 ' : '') + (r.text || (r.img ? 'Photo' : '')));
+    const src = orig && orig.deleted ? '🚫 Deleted message' : orig ? ((orig.kind === 'image' ? '📷 ' : '') + (orig.text || (orig.kind === 'image' ? 'Photo' : ''))) : ((r.img ? '📷 ' : '') + (r.text || (r.img ? 'Photo' : '')));
     qs.textContent = src.length > 150 ? src.slice(0, 147) + '…' : src;
     q.append(qb, qs);
     q.onclick = ev => { ev.stopPropagation(); jumpTo(r.id); };
@@ -889,6 +953,17 @@ function refreshNode(m) {
   const row = nodeById.get(m.id); if (!row) return;
   const t = row.querySelector('.text'); if (!t) return;
   fillText(t, m); if (m.mine) paintTick(m);
+  paintReacts(m);
+}
+// Emoji reactions under a bubble: mine (rMe) + partner's (rPeer)
+function paintReacts(m) {
+  const row = nodeById.get(m.id); if (!row) return;
+  const b = row.querySelector('.bubble'); let el = b.querySelector('.reacts');
+  const list = m.deleted ? [] : [m.rPeer, m.rMe].filter(Boolean);
+  row.classList.toggle('has-r', list.length > 0);
+  if (!list.length) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.className = 'reacts'; el.onclick = ev => { ev.stopPropagation(); openMsgMenu(m.id); }; b.append(el); }
+  el.textContent = list[0] === list[1] ? list[0] + ' 2' : list.join(' ');
 }
 
 function paintTick(m) {
@@ -1040,6 +1115,9 @@ async function connect() {
     .on('broadcast', { event:'edit' },   ({ payload }) => live() && onEdit(payload))
     .on('broadcast', { event:'img' },    ({ payload }) => live() && onImageChunk(payload))
     .on('broadcast', { event:'eack' },   ({ payload }) => live() && onEditAck(payload))
+    .on('broadcast', { event:'del' },    ({ payload }) => live() && onDel(payload))
+    .on('broadcast', { event:'dack' },   ({ payload }) => live() && onDelAck(payload))
+    .on('broadcast', { event:'react' },  ({ payload }) => live() && onReact(payload))
     .on('presence',  { event:'sync' },   () => live() && onPresence())
     .subscribe(async (status, err) => {
       if (!live()) return;
@@ -1106,6 +1184,7 @@ function onPresence() {
     msgs.filter(m => m.mine && (m.status === 'pending' || m.status === 'sent')).forEach(deliver);
     syncAdminState();
     resendEdits();
+    msgs.filter(m => m.mine && m.deleted && !m.delAck).forEach(sendDel);
   }
   renderPeer();
 }
@@ -1115,10 +1194,11 @@ function onMessage(p) {
   if (!p || typeof p.id !== 'string' || typeof p.text !== 'string' || p.from === myId) return;
   const isImg = p.kind === 'image';
   if (isImg && !(typeof p.img === 'string' && IMG_RE.test(p.img))) return;   // only real image data
+  if (deadIds.has(p.id)) { bcast('ack', { ids:[p.id], seen:true }); return; }
   // De-duplicate (resends after reconnect), but always re-acknowledge
   const existing = msgs.find(m => m.id === p.id && !m.mine);
   if (existing) {                                   // duplicate; may carry a newer edit
-    if ((Number(p.editedAt) || 0) > (existing.editedAt || 0)) {
+    if (!existing.deleted && (Number(p.editedAt) || 0) > (existing.editedAt || 0)) {
       existing.text = p.text.slice(0, MAX_TEXT); existing.editedAt = Number(p.editedAt);
       saveHistory(); refreshNode(existing);
     }
@@ -1164,7 +1244,7 @@ function sendSeen() {
 
 /* ---------- Outgoing ---------- */
 async function deliver(m) {
-  if (inflight.has(m.id) || !joined) return;
+  if (inflight.has(m.id) || !joined || m.deleted) return;
   if (m.kind === 'image' && !m.img) return;          // photo data no longer on this device
   inflight.add(m.id);
   const res = m.kind === 'image'
@@ -1210,33 +1290,35 @@ function onImageChunk(p) {
 }
 setInterval(() => { const now = Date.now(); for (const [id, v] of partials) if (now - v.t > 120000) partials.delete(id); }, 30000);
 
-async function compressImage(file) {
+async function compressImage(file, maxDim = 1280, limit = IMG_MAX) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-    let max = 1280, q = 0.8, out = '';
+    let max = maxDim, q = 0.8, out = '';
     for (let k = 0; k < 7; k++) {
       const sc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
       const w = Math.max(1, Math.round(img.naturalWidth * sc)), h = Math.max(1, Math.round(img.naturalHeight * sc));
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
       out = c.toDataURL('image/jpeg', q);
-      if (out.length <= IMG_MAX) return out;
+      if (out.length <= limit) return out;
       max = Math.round(max * 0.8); q = Math.max(0.5, q - 0.07);
     }
-    return out.length <= IMG_MAX * 1.5 ? out : null;
+    return out.length <= limit * 1.5 ? out : null;
   } catch { return null; } finally { URL.revokeObjectURL(url); }
 }
 
 let pendingImg = null;
-async function openPreview(file) {
+async function openPreview(file, fromCam) {
+  camFromCam = !!fromCam;
   if (!file || !/^image\//.test(file.type)) { toast('Sirf photo (image) bhej sakte ho.'); return; }
   toast('Photo taiyaar ho rahi hai…', 1500);
   const data = await compressImage(file);
   if (!data) { toast('Yeh photo khul nahi paayi. Koi aur photo try karo.'); return; }
   pendingImg = data;
   $('pv-img').src = data; $('pv-caption').value = $('input').value.trim(); $('pv-info').textContent = 'Size after compression: ' + Math.round(data.length * 0.75 / 1024) + ' KB';
-  $('preview').hidden = false; $('pv-caption').focus();
+  $('pv-cancel').textContent = camFromCam ? '↺ Retake' : 'Cancel';
+  $('preview').hidden = false; if (!matchMedia('(hover:none)').matches) $('pv-caption').focus();
 }
 function closePreview() { $('preview').hidden = true; pendingImg = null; $('pv-img').removeAttribute('src'); }
 function sendPhoto() {
@@ -1249,9 +1331,10 @@ function sendPhoto() {
 }
 $('attach').onclick = () => { $('file').value = ''; $('file').click(); };
 $('file').onchange = () => { const f = $('file').files[0]; if (f) openPreview(f); };
-$('pv-cancel').onclick = closePreview;
+$('pv-cancel').onclick = () => { const again = camFromCam; closePreview(); if (again) openCamera(); };
 $('pv-send').onclick = sendPhoto;
 $('pv-caption').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendPhoto(); } if (e.key === 'Escape') closePreview(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('sheet').hidden) closeSheet(); if (!$('cam').hidden) closeCam(); } });
 $('viewer').onclick = () => { $('viewer').hidden = true; $('viewer-img').removeAttribute('src'); };
 // Paste a screenshot/photo straight into the message box (desktop)
 $('input').addEventListener('paste', e => {
@@ -1265,7 +1348,7 @@ function flushOutbox() {
 /* ---------- Reply (swipe right on a message, or the ↩ button on a computer) ---------- */
 let replyTo = null;
 function startReply(id) {
-  const m = msgs.find(x => x.id === id); if (!m) return;
+  const m = msgs.find(x => x.id === id); if (!m || m.deleted) return;
   if (editingId) cancelEdit();
   replyTo = { id:m.id, name: m.mine ? (S.name || 'You') : (m.name || ''), img: m.kind === 'image',
               text: (m.text || '').slice(0, 150) };
@@ -1290,14 +1373,23 @@ function jumpTo(id) {
 }
 // Touch swipe → reply (like WhatsApp)
 (function swipeToReply() {
-  let row = null, x0 = 0, y0 = 0, dx = 0, locked = null;
+  let row = null, x0 = 0, y0 = 0, dx = 0, locked = null, lp = null, lpAt = 0;
   listEl.addEventListener('touchstart', e => {
     const r = e.target.closest('.row'); if (!r || e.touches.length !== 1) { row = null; return; }
     row = r; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; locked = null;
+    clearTimeout(lp);   // long-press → message menu (react, copy, edit, delete)
+    lp = setTimeout(() => { if (row === r && locked === null) { lpAt = Date.now(); if (navigator.vibrate) navigator.vibrate(20); openMsgMenu(r.dataset.id); row = null; } }, 480);
   }, { passive:true });
+  // Right-click on a computer (and Android's own long-press event) → same menu
+  listEl.addEventListener('contextmenu', e => {
+    const r = e.target.closest('.row'); if (!r || e.target.closest('a')) return;
+    e.preventDefault(); clearTimeout(lp);
+    if (Date.now() - lpAt > 800 && $('sheet').hidden) openMsgMenu(r.dataset.id);
+  });
   listEl.addEventListener('touchmove', e => {
     if (!row) return;
     const ddx = e.touches[0].clientX - x0, ddy = e.touches[0].clientY - y0;
+    if (locked === null && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) clearTimeout(lp);
     if (locked === null && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) locked = Math.abs(ddx) > Math.abs(ddy) && ddx > 0 ? 'x' : 'y';
     if (locked !== 'x') return;
     dx = Math.max(0, Math.min(ddx, 90));
@@ -1306,6 +1398,7 @@ function jumpTo(id) {
     const ico = row.querySelector('.swipe-ico'); ico.style.opacity = Math.min(1, dx / 60);
   }, { passive:true });
   const end = () => {
+    clearTimeout(lp);
     if (!row) return;
     const r = row; row = null;
     r.classList.remove('swiping');
@@ -1390,6 +1483,8 @@ async function boxFetch() {
       if (item?.t === 'msg' && item.p) { onMessage(item.p); if (typeof item.p.id === 'string') got.push(item.p.id.slice(0, 64)); }
       else if (item?.t === 'edit' && item.p) onEdit(item.p);
       else if (item?.t === 'ack' && item.p) onAck(item.p);
+      else if (item?.t === 'del' && item.p) onDel(item.p);
+      else if (item?.t === 'react' && item.p) onReact(item.p);
     }
     if (done.length) await boxDel(done);
     // Leave a receipt in the mailbox too, so the sender's ticks turn ✓✓ even if they are already gone
@@ -1401,7 +1496,7 @@ setInterval(() => { if (joined && !document.hidden) boxFetch(); }, 45000);
 /* ---------- Editing my own messages ---------- */
 let editingId = null;
 function startEdit(id) {
-  const m = msgs.find(x => x.id === id && x.mine); if (!m) return;
+  const m = msgs.find(x => x.id === id && x.mine); if (!m || m.deleted) return;
   cancelReply();
   editingId = id;
   const label = (m.kind === 'image' ? '📷 ' : '') + (m.text || (m.kind === 'image' ? 'Photo caption' : ''));
@@ -1441,7 +1536,7 @@ function onEdit(p) {
   const m = msgs.find(x => x.id === p.id && !x.mine);       // only the author's own messages can change
   const at = Number(p.editedAt) || 0;
   if (!m) return;
-  if (at > (m.editedAt || 0)) {
+  if (!m.deleted && at > (m.editedAt || 0)) {
     m.text = p.text.slice(0, MAX_TEXT); m.editedAt = at;
     saveHistory(); refreshNode(m);
   }
@@ -1451,6 +1546,209 @@ function onEditAck(p) {
   const m = p && msgs.find(x => x.id === p.id && x.mine);
   if (m && Number(p.editedAt) === m.editedAt) { m.editAck = m.editedAt; saveHistory(); if (m.editBoxed) { m.editBoxed = false; boxDel(['e-' + m.id]); } }
 }
+
+
+/* ---------- Bottom sheet (message menu, header ⋮ menu, wallpaper picker) ---------- */
+const REACTS = ['❤️', '😂', '😮', '😢', '🙏', '👍'];
+function openSheet(build) { const box = $('sheet-box'); box.replaceChildren(); build(box); $('sheet').hidden = false; }
+function closeSheet() { $('sheet').hidden = true; }
+$('sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
+function sheetTitle(box, text) { const d = document.createElement('div'); d.className = 'sheet-title'; d.textContent = text; box.append(d); }
+function sheetItem(box, icon, label, fn, cls, sub) {
+  const b = document.createElement('button'); b.className = 'sheet-item' + (cls ? ' ' + cls : '');
+  const i = document.createElement('span'); i.className = 'si'; i.textContent = icon;
+  const l = document.createElement('span'); l.textContent = label;
+  if (sub) { const sm = document.createElement('small'); sm.textContent = sub; l.append(sm); }
+  b.append(i, l); b.onclick = () => { closeSheet(); fn(); }; box.append(b);
+}
+function openMsgMenu(id) {
+  const m = msgs.find(x => x.id === id); if (!m) return;
+  openSheet(box => {
+    sheetTitle(box, m.deleted ? '🚫 Deleted message' : ((m.kind === 'image' ? '📷 ' : '') + (m.text || (m.kind === 'image' ? 'Photo' : ''))));
+    if (!m.deleted) {
+      const rp = document.createElement('div'); rp.className = 'rpick';
+      REACTS.forEach(e => { const b = document.createElement('button'); b.textContent = e; if (m.rMe === e) b.classList.add('on');
+        b.onclick = () => { closeSheet(); react(m.id, e); }; rp.append(b); });
+      box.append(rp);
+      sheetItem(box, '↩', 'Reply', () => startReply(m.id));
+      if (m.text) sheetItem(box, '📋', 'Copy text', () => copyText(m.text));
+      if (m.mine) sheetItem(box, '✏️', m.kind === 'image' ? 'Edit caption' : 'Edit', () => startEdit(m.id));
+    }
+    sheetItem(box, '🗑️', 'Delete for me', () => deleteForMe(m.id), 'red', 'Sirf aapke device se hatega');
+    if (m.mine && !m.deleted) sheetItem(box, '🚫', 'Delete for everyone', () => deleteForAll(m.id), 'red', 'Dono ki chat se hat jayega');
+  });
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch {} ta.remove(); }
+  toast('Copied 📋', 1400);
+}
+function openMainMenu() {
+  if (!S) return;
+  openSheet(box => {
+    sheetTitle(box, isAdmin() ? '👑 Admin' : 'Menu');
+    if (isAdmin()) {
+      sheetItem(box, '🖼️', 'Chat wallpaper', openWallPicker, '', 'Dono ki chat screen pe lagega');
+      sheetItem(box, '🔔', 'Phone alerts', openPhoneSetup, '', 'App band ho tab bhi message ka alert');
+      sheetItem(box, '🔗', 'Invite link copy karo', copyInvite);
+    }
+    sheetItem(box, '✏️', 'Partner ka naam badlo', renamePeer);
+    sheetItem(box, '⚙️', 'Settings', () => showSetup(S, true));
+    sheetItem(box, '🧹', isAdmin() ? 'Clear chat for both' : 'Clear chat (sirf is device pe)', clearChat, 'red');
+  });
+}
+$('btn-menu').onclick = openMainMenu;
+
+/* ---------- Reactions (both) ---------- */
+function react(id, e) {
+  const m = msgs.find(x => x.id === id); if (!m || m.deleted) return;
+  m.rMe = m.rMe === e ? '' : e; m.rMeAt = nowMs();
+  saveHistory(); paintReacts(m);
+  const p = { id, e: m.rMe, at: m.rMeAt };
+  bcast('react', p);
+  if (!peer.online) boxPut('r-' + id, { t:'react', p });
+}
+function onReact(p) {
+  if (!p || typeof p.id !== 'string') return;
+  const e = String(p.e || ''); if (e && !REACTS.includes(e)) return;
+  const m = msgs.find(x => x.id === p.id); if (!m || m.deleted) return;
+  const at = Number(p.at) || 0; if (at < (m.rPeerAt || 0)) return;
+  m.rPeer = e; m.rPeerAt = at; saveHistory(); paintReacts(m);
+}
+
+/* ---------- Delete for me / delete for everyone (each person only their own messages) ---------- */
+const deadIds = new Set();        // deleted before they even arrived
+function keepScroll(fn) { const st = listEl.scrollTop; fn(); listEl.scrollTop = st; }
+function deleteForMe(id) {
+  if (!confirm('Yeh message sirf aapke device se hatana hai?')) return;
+  if (editingId === id) cancelEdit(); if (replyTo && replyTo.id === id) cancelReply();
+  msgs = msgs.filter(x => x.id !== id); saveHistory(); keepScroll(renderAll);
+}
+function wipe(m) { m.deleted = true; m.text = ''; delete m.img; delete m.reply; m.rMe = ''; m.rPeer = ''; }
+function deleteForAll(id) {
+  const m = msgs.find(x => x.id === id && x.mine); if (!m || m.deleted) return;
+  if (!confirm('Sabke liye delete karna hai?\nPartner ki chat se bhi hat jayega.')) return;
+  if (editingId === id) cancelEdit(); if (replyTo && replyTo.id === id) cancelReply();
+  wipe(m); m.delAck = 0;
+  if (m.boxed) { m.boxed = false; boxDel(['m-' + id]); }
+  if (m.editBoxed) { m.editBoxed = false; boxDel(['e-' + id]); }
+  saveHistory(); refreshNode(m); sendDel(m);
+  toast(peer.online ? 'Dono ke liye delete ho gaya 🚫' : 'Delete ho gaya 🚫\nPartner ki chat se bhi hat jayega jab wo online aayenge.', 3500);
+}
+function sendDel(m) {
+  bcast('del', { id:m.id });
+  const check = async () => {
+    if (m.delAck || !msgs.includes(m)) return;
+    if (await boxPut('d-' + m.id, { t:'del', p:{ id:m.id } })) { m.delBoxed = true; saveHistory(); }
+  };
+  if (!peer.online) check(); else setTimeout(check, 6000);
+}
+function onDel(p) {
+  if (!p || typeof p.id !== 'string') return;
+  const id = p.id.slice(0, 64);
+  deadIds.add(id); partials.delete(id);
+  const m = msgs.find(x => x.id === id && !x.mine);       // only the author can delete for everyone
+  if (m && !m.deleted) { wipe(m); unseen.delete(id); saveHistory(); refreshNode(m); if (replyTo && replyTo.id === id) cancelReply(); }
+  bcast('dack', { id });
+}
+function onDelAck(p) {
+  const m = p && msgs.find(x => x.id === p.id && x.mine && x.deleted);
+  if (!m || m.delAck) return;
+  m.delAck = 1; if (m.delBoxed) { m.delBoxed = false; boxDel(['d-' + m.id]); }
+  saveHistory();
+}
+
+/* ---------- Chat wallpaper (admin picks it, it shows on both screens) ---------- */
+const WALLS = {
+  def:    { n:'Default', css:'' },
+  aurora: { n:'Aurora',  css:'linear-gradient(160deg,#2b1b63 0%,#0d0f17 55%,#0d3446 100%)' },
+  rose:   { n:'Rose',    css:'linear-gradient(165deg,#4a1335 0%,#1a1022 55%,#0d0f17 100%)' },
+  ocean:  { n:'Ocean',   css:'linear-gradient(180deg,#0a2f4a 0%,#0b1626 60%,#0d0f17 100%)' },
+  forest: { n:'Forest',  css:'linear-gradient(160deg,#103826 0%,#0e1a17 60%,#0d0f17 100%)' },
+  sunset: { n:'Sunset',  css:'linear-gradient(170deg,#5a2412 0%,#3a1240 50%,#0d0f17 100%)' },
+  hearts: { n:'Hearts',  css:'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2760%27 height=%2760%27%3E%3Cpath d=%27M30 42s-11-7-11-14a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 7-11 14-11 14z%27 fill=%27%23ff6b9a%27 fill-opacity=%27.13%27/%3E%3C/svg%3E"), linear-gradient(170deg,#2a1230,#0d0f17)' },
+  stars:  { n:'Stars',   css:'radial-gradient(#ffffff26 1px, transparent 1.5px) 0 0/34px 34px, radial-gradient(#ffffff14 1px, transparent 1.5px) 17px 17px/34px 34px, linear-gradient(180deg,#0b1030,#0d0f17)' },
+};
+const wallKey = () => 'duochat.wall.' + (S ? S.room : '');
+function loadWall() { try { return JSON.parse(localStorage.getItem(wallKey())) || {}; } catch { return {}; } }
+function wallCss(w) {
+  if (w.id === 'photo' && typeof w.img === 'string' && IMG_RE.test(w.img)) return 'linear-gradient(#0d0f17a6,#0d0f17a6), url("' + w.img + '") center/cover no-repeat';
+  return (WALLS[w.id] || WALLS.def).css;
+}
+function applyWall() { listEl.style.background = S ? wallCss(loadWall()) : ''; }
+async function setWall(id, img) {
+  if (!isAdmin()) return;
+  const v = Date.now(), w = { v, id, img: img || '' };
+  try { localStorage.setItem(wallKey(), JSON.stringify(w)); } catch { toast('Photo bahut badi hai, koi aur try karo'); return; }
+  applyWall();
+  const signed = await signCmd({ t:'wall', room:S.room, v, data:{ id, img: img || '' } });
+  try { localStorage.setItem('duochat.admincmd.wall.' + S.room, JSON.stringify(signed)); } catch {}
+  await bcast('admin', signed);
+  toast(peer.online ? '🖼️ Wallpaper lag gaya — dono ki screen pe' : '🖼️ Wallpaper lag gaya\nPartner ki screen pe tab lagega jab wo online aayenge.', 3500);
+}
+const wallFile = document.createElement('input'); wallFile.type = 'file'; wallFile.accept = 'image/*'; wallFile.hidden = true; document.body.append(wallFile);
+wallFile.onchange = async () => {
+  const f = wallFile.files[0]; wallFile.value = ''; if (!f) return;
+  toast('Wallpaper taiyaar ho raha hai…', 1500);
+  const d = await compressImage(f, 900, 56000);
+  if (!d || d.length > 60000) { toast('Yeh photo wallpaper nahi ban paayi. Koi aur try karo.'); return; }
+  setWall('photo', d);
+};
+function openWallPicker() {
+  if (!isAdmin()) return;
+  const cur = loadWall().id || 'def';
+  openSheet(box => {
+    sheetTitle(box, '🖼️ Chat wallpaper — aapki aur partner dono ki screen pe lagega');
+    const g = document.createElement('div'); g.className = 'wp-grid';
+    const ph = document.createElement('div'); ph.className = 'wp photo' + (cur === 'photo' ? ' on' : ''); ph.textContent = '📷';
+    const pl = document.createElement('span'); pl.textContent = 'Apni photo'; ph.append(pl);
+    ph.onclick = () => { closeSheet(); wallFile.click(); };
+    g.append(ph);
+    for (const [id, w] of Object.entries(WALLS)) {
+      const d = document.createElement('div'); d.className = 'wp' + (cur === id ? ' on' : '');
+      d.style.background = w.css || 'radial-gradient(#ffffff14 1px, transparent 1px) 0 0/12px 12px, #0d0f17';
+      const l = document.createElement('span'); l.textContent = w.n; d.append(l);
+      d.onclick = () => { closeSheet(); setWall(id, ''); };
+      g.append(d);
+    }
+    box.append(g);
+  });
+}
+
+/* ---------- Camera: take a photo right now and send it ---------- */
+let camStream = null, camFromCam = false;
+let camFacing = matchMedia('(hover:none)').matches ? 'environment' : 'user';
+function stopCam() { if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } $('cam-video').srcObject = null; }
+function closeCam() { stopCam(); $('cam').hidden = true; }
+async function startCam() {
+  stopCam();
+  camStream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:camFacing, width:{ ideal:1920 }, height:{ ideal:1080 } }, audio:false });
+  const v = $('cam-video'); v.srcObject = camStream; v.classList.toggle('front', camFacing === 'user');
+  try { await v.play(); } catch {}
+  try { const devs = await navigator.mediaDevices.enumerateDevices(); $('cam-flip').style.visibility = devs.filter(d => d.kind === 'videoinput').length > 1 ? 'visible' : 'hidden'; } catch {}
+}
+function nativeCamPicker() { $('file-cam').value = ''; $('file-cam').click(); }
+async function openCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { nativeCamPicker(); return; }
+  $('cam').hidden = false;
+  try { await startCam(); }
+  catch (e) {
+    closeCam();
+    if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) toast('📷 Camera ki permission chahiye.\nBrowser/app mein camera “Allow” karo, phir dobara try karo.', 5000);
+    else nativeCamPicker();
+  }
+}
+$('camera').onclick = openCamera;
+$('cam-close').onclick = closeCam;
+$('cam-flip').onclick = async () => { camFacing = camFacing === 'user' ? 'environment' : 'user'; try { await startCam(); } catch { toast('Doosra camera nahi khula'); } };
+$('cam-shot').onclick = () => {
+  const v = $('cam-video'); if (!v.videoWidth) return;
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  closeCam();
+  c.toBlob(b => { if (!b) return; openPreview(new File([b], 'camera.jpg', { type:'image/jpeg' }), true); }, 'image/jpeg', 0.92);
+};
+$('file-cam').onchange = () => { const f = $('file-cam').files[0]; if (f) openPreview(f); };
 
 function sendCurrent() {
   const input = $('input');
@@ -1577,7 +1875,7 @@ function pingPartner() {
   if (S.smartPing && joined && peer.online && peer.visible) return; // partner is looking at the chat already
   if (Date.now() - lastPing < 15000) return;                        // anti-spam
   lastPing = Date.now();
-  postNtfy(S.partnerTopic, 'Duo Chat', 'New message arrived', S.partnerApp ? 'duochat://open' : '');
+  postNtfy(S.partnerTopic, 'UsTalks', 'New message arrived', S.partnerApp ? 'duochat://open' : '');
 }
 
 async function testNotifications() {
@@ -1589,12 +1887,12 @@ async function testNotifications() {
     let perm = Notification.permission;
     if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch {} }
     if (perm === 'granted') {
-      const ok = await notify('Duo Chat', '🔔 Test notification — browser alerts work!');
+      const ok = await notify('UsTalks', '🔔 Test notification — browser alerts work!');
       lines.push(ok ? '• Browser notification: sent ✅' : '• Browser notification: could not be shown ❌');
     } else lines.push('• Browser notifications are blocked ❌ — allow them in the site settings (🔒 in the address bar).');
   }
   if (S.myTopic) {
-    const ok = await postNtfy(S.myTopic, 'Duo Chat test', 'ntfy is working ✅');
+    const ok = await postNtfy(S.myTopic, 'UsTalks test', 'ntfy is working ✅');
     lines.push(ok ? '• ntfy: test push sent to YOUR topic ✅ — check your phone' : '• ntfy: request failed ❌ (check topic / internet)');
   } else lines.push('• ntfy: “My ntfy topic” is empty — add it in ⚙️ to test phone pushes.');
   if (!S.partnerTopic) lines.push('• Partner\'s ntfy topic is empty — their phone won\'t be pinged.');
@@ -1602,13 +1900,11 @@ async function testNotifications() {
   toast(lines.join('\n'), 7000);
 }
 
-function updateTitle() { document.title = unread ? `(${unread}) Duo Chat` : 'Duo Chat'; }
+function updateTitle() { document.title = unread ? `(${unread}) UsTalks` : 'UsTalks'; }
 
 /* =====================================================================
    Header buttons
    ===================================================================== */
-$('btn-settings').onclick = () => showSetup(S, true);
-$('btn-test').onclick = openPhoneSetup;
 
 /* ---------- Phone alerts setup sheet ---------- */
 function openPhoneSetup() {
@@ -1627,7 +1923,7 @@ $('ns-x').onclick = () => { $('nsetup').hidden = true; updateHelper(); };
 $('ns-copy').onclick = async () => { try { await navigator.clipboard.writeText(S.myTopic); toast('Topic copied ✅'); } catch { toast(S.myTopic); } };
 $('ns-test').onclick = async () => {
   unlockAudio();
-  const ok = await postNtfy(S.myTopic, 'Duo Chat ✅', 'Test alert — phone alerts kaam kar rahe hain!', IN_APP ? 'duochat://open' : '');
+  const ok = await postNtfy(S.myTopic, 'UsTalks ✅', 'Test alert — phone alerts kaam kar rahe hain!', IN_APP ? 'duochat://open' : '');
   if (!ok) { toast('Test nahi bhej paaye — internet check karo.'); return; }
   toast('Test bheja ✅ — 10 second mein phone check karo', 3500);
   $('ns-ask').hidden = false; $('ns-tips').hidden = true;
@@ -1646,7 +1942,7 @@ $('ns-no').onclick = () => {
    '• Phone Settings → Apps → ntfy → Battery: “Unrestricted / No restrictions”.',
    '• Phir “Test alert bhejo” dobara dabao.'].forEach(line => { const d = document.createElement('div'); d.textContent = line; t.append(d); });
 };
-$('btn-clear').onclick = async () => {
+async function clearChat() {
   if (isAdmin()) {
     if (!confirm('Clear the chat for BOTH of you?')) return;
     const now = Math.max(Date.now(), nowMs());
@@ -1659,8 +1955,8 @@ $('btn-clear').onclick = async () => {
     clearUpTo(Math.max(Date.now(), nowMs()));
     toast('Chat cleared on this device 🧹');
   }
-};
-$('btn-invite').onclick = async () => {
+}
+async function copyInvite() {
   if (!isAdmin()) return;
   const pub = (await getAdminKeys()).pub;
   // Partner's name goes into the link, so they land straight in the chat (no form at all)
@@ -1669,7 +1965,7 @@ $('btn-invite').onclick = async () => {
   const link = pageUrl() + '#invite=' + b64enc(JSON.stringify({ u:S.url, k:S.key, r:S.room, t:S.myTopic || '', a:{ x:pub.x, y:pub.y }, pn: pn.trim().slice(0, 30) }));
   try { await navigator.clipboard.writeText(link); toast('Invite link copied 📋\nSend it to your partner PRIVATELY. They just click it and they are in the chat.', 5000); }
   catch { prompt('Copy this invite link and send it privately:', link); }
-};
+}
 
 /* =====================================================================
    Lifecycle: visibility, network, watchdog

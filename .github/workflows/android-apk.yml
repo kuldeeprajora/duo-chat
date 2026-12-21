@@ -60,11 +60,11 @@ jobs:
           npm init -y > /dev/null
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/keyboard@7 @capacitor/local-notifications@7
           npm install -D @capacitor/assets
-          npx cap init "Duo Chat" com.duochat.app --web-dir www
+          npx cap init "UsTalks" com.duochat.app --web-dir www
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "com.duochat.app",
-            "appName": "Duo Chat",
+            "appName": "UsTalks",
             "webDir": "www",
             "android": { "adjustMarginsForEdgeToEdge": "auto" },
             "plugins": { "Keyboard": { "resize": "native", "resizeOnFullScreen": true } }
@@ -84,12 +84,15 @@ jobs:
                   </activity>"""
           assert 'android:scheme="duochat"' not in s
           s = s.replace('</activity>', f, 1)
+          # Camera button (take a photo and send it) needs the camera permission
+          if 'android.permission.CAMERA' not in s:
+              s = s.replace('<application', '<uses-permission android:name="android.permission.CAMERA" />\n    <application', 1)
           open(p, 'w').write(s)
           print('deep link added')
           PY
           npx capacitor-assets generate --android \
-            --iconBackgroundColor '#00a884' --iconBackgroundColorDark '#00a884' \
-            --splashBackgroundColor '#111b21' --splashBackgroundColorDark '#111b21'
+            --iconBackgroundColor '#9a6cf6' --iconBackgroundColorDark '#9a6cf6' \
+            --splashBackgroundColor '#121522' --splashBackgroundColorDark '#121522'
           npx cap sync android
           # unique, increasing version so each APK installs as an update
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
@@ -101,12 +104,13 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon || (sleep 60 && ./gradlew assembleDebug --no-daemon)
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/DuoChat.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/UsTalks.apk"
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest-apk --yes --cleanup-tag || true
-          gh release create latest-apk DuoChat.apk \
-            --title "Duo Chat APK (build ${{ github.run_number }})" \
-            --notes "Android app for Duo Chat. Download DuoChat.apk on your phone, open it, and allow 'Install unknown apps'. Same rooms as the website: https://kuldeeprajora.github.io/duo-chat/"
+          gh release create latest-apk DuoChat.apk UsTalks.apk \
+            --title "UsTalks APK (build ${{ github.run_number }})" \
+            --notes "Android app for UsTalks. Download UsTalks.apk (DuoChat.apk is the same file, old link) on your phone, open it, and allow 'Install unknown apps'. Same rooms as the website: https://kuldeeprajora.github.io/duo-chat/"

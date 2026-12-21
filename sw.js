@@ -1,8 +1,8 @@
-/* Duo Chat service worker
+/* UsTalks service worker
    - Makes the app installable (PWA) and loadable offline (app shell only)
    - Shows notifications on Android (where `new Notification()` is not allowed)
    - Never caches Supabase / ntfy traffic; chat messages are never stored here */
-const CACHE = 'duochat-v2';
+const CACHE = 'ustalks-v3';
 const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

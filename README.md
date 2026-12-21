@@ -1,4 +1,6 @@
-# Duo Chat — private 2-person real-time chat
+# UsTalks — private 2-person real-time chat
+
+(Formerly “Duo Chat”. Same rooms, same links, same app — only the name and look changed.)
 
 Static web app for GitHub Pages. Messages go through **Supabase Realtime Broadcast** (no database, nothing stored), chat history lives only in the browser (tab-only by default, or saved on each device if the admin turns it on), phone alerts via **ntfy.sh** (generic text only, never your message).
 
@@ -98,13 +100,16 @@ If you reset settings or change browser/phone, you get a new admin key. Then cre
 ### Using it
 - **Enter** sends, **Shift+Enter** adds a new line.
 - Ticks: 🕓 sending → ✓ sent → ✓✓ delivered → blue ✓✓ seen.
-- **Phone alerts (admin):** tap 🔔 at the top and follow the 3 steps: install the free ntfy app, tap *Subscribe*, send a test. After that, every message from your partner pings your phone even when Duo Chat is closed. Tapping the alert opens the app. The push only says “New message arrived”; message text never leaves the chat.
+- **Phone alerts (admin):** tap ⋮ at the top → **Phone alerts** and follow the 3 steps: install the free ntfy app, tap *Subscribe*, send a test. After that, every message from your partner pings your phone even when UsTalks is closed. Tapping the alert opens the app. The push only says “New message arrived”; message text never leaves the chat.
 - **Reply:** swipe a message to the right (phone), or click ↩ next to it (computer). Your message shows the quoted one; tap the quote to jump to the original.
 - **Partner offline?** Messages, photos and edits wait in an encrypted mailbox (only scrambled data, the key is your Room ID) and arrive the next time they open the app. Once delivered, they're deleted from the server. Ticks update to ✓✓ even if you're never online at the same time.
 - **Rename your partner:** tap their name at the top. The nickname only shows on your device.
 - **Correct times:** message times use the server clock, so a laptop whose clock is a few minutes off can't mix up the order.
+- **Camera:** tap 📷 in the message box to take a photo right now (phone camera or laptop webcam). Check it, add a caption, and send — or tap *Retake*.
+- **Message menu:** long-press a message (phone), or right-click / hover → ⋯ (computer): react with an emoji, reply, copy, edit, **delete for me**, or **delete for everyone** (your own messages only). A deleted message shows “🚫 This message was deleted” on both sides, even if the other person was offline at that moment.
+- **Wallpaper (admin):** ⋮ → **Chat wallpaper** → pick a design or your own photo. It appears on both of your screens.
 - **Photos:** tap the 🖼️ button (or paste a screenshot into the message box), add an optional caption, and tap *Send photo*. The photo is compressed in the browser (about 100–330 KB) and sent straight to the other side in small pieces over Supabase Realtime. It is **never stored on any server**. With *Save chat history* ON, browser storage (~5 MB) holds only a limited number of photos; when it's full, the oldest photos are dropped from the saved copy, but their captions stay.
-- **Edit:** tap ✏️ next to the time on your own message, change the text, and press Enter (Esc or ✕ cancels). The other side sees the new text marked *edited*. If they were offline, the edit reaches them when they come back.
+- **Edit:** long-press (or ⋯) your own message → **Edit**, change the text, and press Enter (Esc or ✕ cancels). The other side sees the new text marked *edited*. If they were offline, the edit reaches them when they come back.
 - **Offline delivery:** if your partner is offline when you send, the message waits on your device and is delivered automatically the next time you're both online. Meanwhile they get the ntfy ping. This works as long as your copy still exists: keep the app open, or turn **Save chat history** ON.
 - **iPhone:** browser notifications only work after **Share → Add to Home Screen** and opening the app from that icon. ntfy works regardless.
 
@@ -113,7 +118,7 @@ If you reset settings or change browser/phone, you get a new admin key. Then cre
 ## 5. Live links
 
 - **Website:** https://kuldeeprajora.github.io/duo-chat/
-- **Android APK:** https://github.com/kuldeeprajora/duo-chat/releases/tag/latest-apk → download `DuoChat.apk` on the phone → open it → allow *Install unknown apps*.
+- **Android APK:** https://github.com/kuldeeprajora/duo-chat/releases/tag/latest-apk → download `UsTalks.apk` on the phone → open it → allow *Install unknown apps*.
   A new APK is built automatically (GitHub Actions) every time you push to `main`.
 
 ### Cross-platform: website ⇄ app
