@@ -131,6 +131,23 @@
   .bubble .text{ white-space:pre-wrap; }
   .bubble .text a{ color:var(--accent2); }
   .bubble .meta{ float:right; margin:6px 0 -3px 10px; font-size:11px; color:#ffffff99; display:flex; gap:3px; align-items:center; }
+  .row{ touch-action:pan-y; position:relative; }
+  .row .bubble{ transition:transform .15s ease; }
+  .row.swiping .bubble{ transition:none; }
+  .swipe-ico{ position:absolute; left:4px; top:50%; transform:translateY(-50%); opacity:0; font-size:18px; color:var(--accent); pointer-events:none; }
+  .reply-btn{ align-self:center; border:0; background:#ffffff14; color:#ffffffb0; width:28px; height:28px; border-radius:50%;
+    cursor:pointer; opacity:0; transition:opacity .12s; margin:0 6px; font-size:14px; flex:none; }
+  .row:hover .reply-btn, .reply-btn:focus{ opacity:1; }
+  @media (hover:none){ .reply-btn{ display:none; } }
+  .quote{ display:block; background:#0000002e; border-left:4px solid #ffd279; border-radius:6px; padding:4px 8px; margin:2px 0 5px;
+    font-size:13px; cursor:pointer; max-width:100%; overflow:hidden; }
+  .quote.me{ border-left-color:#7ee6c8; }
+  .quote b{ display:block; font-size:12.5px; color:#ffd279; }
+  .quote.me b{ color:#7ee6c8; }
+  .quote span{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:#ffffffb8; white-space:pre-wrap; word-break:break-word; }
+  .row.flash .bubble{ animation:flash 1.2s ease; }
+  @keyframes flash{ 0%,60%{ box-shadow:0 0 0 3px var(--accent); } 100%{ box-shadow:none; } }
+  #peer-who, #peer-avatar{ cursor:pointer; }
   .edit-btn{ border:0; background:transparent; color:#ffffff80; font-size:12px; padding:0 2px; cursor:pointer; line-height:1; }
   .edit-btn:hover{ color:#fff; }
   .edited{ font-style:italic; }
@@ -262,8 +279,8 @@
       <button class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">
         <svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.3 7.3 0 0 0-1.7-1L14.4 2.4a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4L9 5.1a7.3 7.3 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.7c0 .2.2.4.5.4h4c.3 0 .5-.2.5-.4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
       </button>
-      <div class="avatar" id="peer-avatar"><span id="peer-initial">?</span><i class="dot"></i></div>
-      <div class="who">
+      <div class="avatar" id="peer-avatar" title="Tap to rename"><span id="peer-initial">?</span><i class="dot"></i></div>
+      <div class="who" id="peer-who" title="Tap to rename your partner">
         <div class="nm" id="peer-name">Partner</div>
         <div class="st" id="peer-status">connecting…</div>
       </div>
@@ -292,6 +309,10 @@
       <button id="jump" hidden aria-label="Scroll to latest">↓</button>
     </div>
 
+    <div id="reply-bar" class="edit-bar" hidden>
+      <div class="eb-txt"><b id="reply-who"></b><span id="reply-orig"></span></div>
+      <button id="reply-cancel" class="hx" aria-label="Cancel reply">✕</button>
+    </div>
     <div id="edit-bar" class="edit-bar" hidden>
       <div class="eb-txt"><b>✏️ Editing message</b><span id="edit-orig"></span></div>
       <button id="edit-cancel" class="hx" aria-label="Cancel edit">✕</button>
@@ -788,9 +809,15 @@ function appendNode(m, prev) {
   const row = document.createElement('div');
   row.className = 'row' + (m.mine ? ' mine' : '') + (first ? ' first' : '');
   const b = document.createElement('div'); b.className = 'bubble';
-  if (first) { const n = document.createElement('div'); n.className = 'name'; n.textContent = m.mine ? (m.name || 'You') : (m.name || 'Partner'); b.append(n); }
+  if (first) { const n = document.createElement('div'); n.className = 'name'; n.textContent = m.mine ? (m.name || 'You') : peerLabel(m.name); b.append(n); }
   const t = document.createElement('div'); t.className = 'text';
-  fillText(t, m); b.append(t); row.append(b); listEl.append(row);
+  fillText(t, m); b.append(t);
+  const ico = document.createElement('span'); ico.className = 'swipe-ico'; ico.textContent = '↩';
+  const rb = document.createElement('button'); rb.className = 'reply-btn'; rb.textContent = '↩'; rb.title = 'Reply';
+  rb.setAttribute('aria-label', 'Reply'); rb.onclick = ev => { ev.stopPropagation(); startReply(m.id); };
+  if (m.mine) row.append(ico, rb, b); else row.append(ico, b, rb);
+  row.dataset.id = m.id;
+  listEl.append(row);
   nodeById.set(m.id, row);
   if (m.mine) paintTick(m);
 }
@@ -807,6 +834,18 @@ function fillText(t, m) {
     eb.onclick = ev => { ev.stopPropagation(); startEdit(m.id); };
     meta.append(eb);
     const tk = document.createElement('span'); tk.className = 'tick'; meta.append(tk);
+  }
+  if (m.reply && m.reply.id) {
+    const r = m.reply, orig = msgs.find(x => x.id === r.id);
+    const mineQ = orig ? orig.mine : false;
+    const q = document.createElement('div'); q.className = 'quote' + (mineQ ? ' me' : '');
+    const qb = document.createElement('b'); qb.textContent = mineQ ? 'You' : peerLabel(orig ? orig.name : r.name);
+    const qs = document.createElement('span');
+    const src = orig ? ((orig.kind === 'image' ? '📷 ' : '') + (orig.text || (orig.kind === 'image' ? 'Photo' : ''))) : ((r.img ? '📷 ' : '') + (r.text || (r.img ? 'Photo' : '')));
+    qs.textContent = src.length > 150 ? src.slice(0, 147) + '…' : src;
+    q.append(qb, qs);
+    q.onclick = ev => { ev.stopPropagation(); jumpTo(r.id); };
+    t.append(q);
   }
   if (m.kind === 'image') {
     if (m.img) {
@@ -851,11 +890,30 @@ function addMessage(m) {
 function setStatus(id, status) {
   const m = msgs.find(x => x.id === id && x.mine);
   if (!m || STATUS_RANK[status] <= STATUS_RANK[m.status]) return;
-  m.status = status; saveHistory(); paintTick(m);
+  m.status = status;
+  if (m.boxed && (status === 'delivered' || status === 'seen')) { m.boxed = false; boxDel(['m-' + m.id]); }
+  saveHistory(); paintTick(m);
 }
 
+function aliasKey() { return 'duochat.alias.' + (S ? S.room : ''); }
+function peerAlias() { try { return localStorage.getItem(aliasKey()) || ''; } catch { return ''; } }
+// Name to show for the partner: my nickname for them → the name they set → "Partner"
+function peerLabel(fallback) { return peerAlias() || peer.name || fallback || 'Partner'; }
+function renamePeer() {
+  if (!S) return;
+  const cur = peerAlias() || peer.name || '';
+  const v = prompt('Partner ka naam kya dikhana hai? (sirf aapke device pe)', cur);
+  if (v === null) return;
+  const nm = v.trim().slice(0, 30);
+  if (nm) localStorage.setItem(aliasKey(), nm); else localStorage.removeItem(aliasKey());
+  renderPeer(); renderAll();
+  toast(nm ? 'Partner ka naam ab "' + nm + '" dikhega' : 'Naam wapas default pe');
+}
+$('peer-who').onclick = renamePeer;
+$('peer-avatar').onclick = renamePeer;
+
 function renderPeer() {
-  const name = peer.name || 'Partner';
+  const name = peerLabel();
   $('peer-name').textContent = name;
   $('peer-initial').textContent = name.trim().charAt(0).toUpperCase() || '?';
   $('peer-avatar').classList.toggle('on', joined && peer.online);
@@ -890,6 +948,23 @@ function setConn(state, detail) {
 /* =====================================================================
    Supabase Realtime: Broadcast (messages, typing, receipts) + Presence
    ===================================================================== */
+/* ---------- Server clock: message times come from the server, not from each device's clock ---------- */
+let clockOffset = Number(localStorage.getItem('duochat.clockoff')) || 0;
+const nowMs = () => Date.now() + clockOffset;
+async function syncClock() {
+  if (!sb) return;
+  try {
+    const t0 = Date.now();
+    const { data, error } = await sb.rpc('duochat_now');
+    const t1 = Date.now();
+    const srv = Number(data);
+    if (error || !(srv > 1.6e12)) return;
+    clockOffset = Math.round(srv - (t0 + t1) / 2);
+    localStorage.setItem('duochat.clockoff', String(clockOffset));
+  } catch {}
+}
+setInterval(() => { if (joined) syncClock(); }, 10 * 60e3);
+
 function ensureClient() {
   const sig = S.url + '|' + S.key;
   if (sb && sbFor === sig) return sb;
@@ -946,6 +1021,7 @@ async function connect() {
         joined = true; retryDelay = 1000; setConn('online');
         await trackMe();
         flushOutbox(); sendSeen();
+        syncClock(); boxFetch();
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
         joined = false; peer.online = false;
         const detail = err && err.message ? err.message : (status === 'TIMED_OUT' ? 'timed out' : '');
@@ -997,7 +1073,7 @@ function onPresence() {
   // Automatic ntfy topic swap: whatever topic the partner announces becomes "Partner's ntfy topic"
   const topic = others.find(p => p.topic)?.topic;
   if (topic && topic !== S.partnerTopic && topic !== S.myTopic) { S.partnerTopic = String(topic).slice(0, 200); saveSettings(); }
-  if (wasOnline && !peer.online) { peer.lastSeen = Date.now(); peer.typing = false; }
+  if (wasOnline && !peer.online) { peer.lastSeen = nowMs(); peer.typing = false; }
   if (!wasOnline && peer.online) {
     // Partner just came online: re-send everything they may have missed (they de-duplicate)
     msgs.filter(m => m.mine && (m.status === 'pending' || m.status === 'sent')).forEach(deliver);
@@ -1022,16 +1098,17 @@ function onMessage(p) {
   } else if (!msgs.some(m => m.id === p.id)) {
     addMessage({
       id: p.id.slice(0, 64), from: String(p.from || ''), name: String(p.name || 'Partner').slice(0, 30),
-      text: p.text.slice(0, MAX_TEXT), ts: Number(p.ts) || Date.now(), mine:false,
+      text: p.text.slice(0, MAX_TEXT), ts: Number(p.ts) || nowMs(), mine:false,
       editedAt: Number(p.editedAt) || 0,
       ...(isImg ? { kind:'image', img:p.img } : {}),
+      ...cleanReply(p.reply),
     });
     peer.typing = false; clearTimeout(typingHideTimer); renderPeer();
     if (document.hidden) {
       unseen.add(p.id); unread++; updateTitle();
       chime();
       const body = (isImg ? '📷 Photo' + (p.text ? ': ' : '') : '') + p.text;
-      notify(p.name || 'New message', body.length > 120 ? body.slice(0, 117) + '…' : body);
+      notify(peerLabel(p.name) || 'New message', body.length > 120 ? body.slice(0, 117) + '…' : body);
     }
   }
   const seen = !document.hidden;
@@ -1065,9 +1142,13 @@ async function deliver(m) {
   inflight.add(m.id);
   const res = m.kind === 'image'
     ? await sendImageChunks(m)
-    : await bcast('msg', { id:m.id, from:m.from, name:m.name, text:m.text, ts:m.ts, editedAt:m.editedAt || 0 });
+    : await bcast('msg', wireMsg(m));
   inflight.delete(m.id);
   if (res === 'ok') setStatus(m.id, 'sent');
+  boxWatch(m);
+}
+function wireMsg(m) {
+  return { id:m.id, from:m.from, name:m.name, text:m.text, ts:m.ts, editedAt:m.editedAt || 0, ...(m.reply ? { reply:m.reply } : {}) };
 }
 
 /* ---------- Photos: compressed in the browser, sent in chunks over Realtime, never stored on a server ---------- */
@@ -1079,6 +1160,7 @@ async function sendImageChunks(m) {
   const n = Math.ceil(m.img.length / IMG_CHUNK);
   for (let i = 0; i < n; i++) {
     const res = await bcast('img', { id:m.id, from:m.from, name:m.name, ts:m.ts, text:m.text, editedAt:m.editedAt || 0,
+                                     ...(m.reply ? { reply:m.reply } : {}),
                                      n, i, d: m.img.slice(i * IMG_CHUNK, (i + 1) * IMG_CHUNK) });
     if (res !== 'ok') return res;
     await sleep(60);
@@ -1097,7 +1179,7 @@ function onImageChunk(p) {
   if (part.got < n) return;
   partials.delete(p.id);
   onMessage({ id:p.id, from:p.from, name:p.name, ts:p.ts, text:String(p.text || ''), editedAt:p.editedAt,
-              kind:'image', img: part.parts.join('') });
+              kind:'image', img: part.parts.join(''), reply:p.reply });
 }
 setInterval(() => { const now = Date.now(); for (const [id, v] of partials) if (now - v.t > 120000) partials.delete(id); }, 30000);
 
@@ -1133,7 +1215,7 @@ function closePreview() { $('preview').hidden = true; pendingImg = null; $('pv-i
 function sendPhoto() {
   if (!pendingImg || !S) return;
   const caption = $('pv-caption').value.trim().slice(0, 1000);
-  const m = { id: randHex(10), from: myId, name: S.name, text: caption, ts: Date.now(), mine:true, status:'pending', kind:'image', img: pendingImg };
+  const m = { id: randHex(10), from: myId, name: S.name, text: caption, ts: nowMs(), mine:true, status:'pending', kind:'image', img: pendingImg, ...takeReply() };
   closePreview();
   if (caption && $('input').value.trim() === caption) { $('input').value = ''; autosize(); }
   addMessage(m); deliver(m); pingPartner();
@@ -1153,10 +1235,147 @@ function flushOutbox() {
   msgs.filter(m => m.mine && m.status === 'pending').forEach(deliver);
 }
 
+/* ---------- Reply (swipe right on a message, or the ↩ button on a computer) ---------- */
+let replyTo = null;
+function startReply(id) {
+  const m = msgs.find(x => x.id === id); if (!m) return;
+  if (editingId) cancelEdit();
+  replyTo = { id:m.id, name: m.mine ? (S.name || 'You') : (m.name || ''), img: m.kind === 'image',
+              text: (m.text || '').slice(0, 150) };
+  $('reply-who').textContent = 'Replying to ' + (m.mine ? 'yourself' : peerLabel(m.name));
+  const label = (m.kind === 'image' ? '📷 ' : '') + (m.text || (m.kind === 'image' ? 'Photo' : ''));
+  $('reply-orig').textContent = label.length > 80 ? label.slice(0, 77) + '…' : label;
+  $('reply-bar').hidden = false;
+  inputEl.focus();
+}
+function cancelReply() { replyTo = null; $('reply-bar').hidden = true; }
+function takeReply() { const r = replyTo; cancelReply(); return r ? { reply:r } : {}; }
+$('reply-cancel').onclick = () => { cancelReply(); inputEl.focus(); };
+function cleanReply(r) {
+  if (!r || typeof r !== 'object' || typeof r.id !== 'string') return {};
+  return { reply: { id: r.id.slice(0, 64), name: String(r.name || '').slice(0, 30), text: String(r.text || '').slice(0, 150), img: !!r.img } };
+}
+function jumpTo(id) {
+  const row = nodeById.get(id);
+  if (!row) { toast('Original message ab chat mein nahi hai'); return; }
+  row.scrollIntoView({ block:'center', behavior:'smooth' });
+  row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+}
+// Touch swipe → reply (like WhatsApp)
+(function swipeToReply() {
+  let row = null, x0 = 0, y0 = 0, dx = 0, locked = null;
+  listEl.addEventListener('touchstart', e => {
+    const r = e.target.closest('.row'); if (!r || e.touches.length !== 1) { row = null; return; }
+    row = r; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; locked = null;
+  }, { passive:true });
+  listEl.addEventListener('touchmove', e => {
+    if (!row) return;
+    const ddx = e.touches[0].clientX - x0, ddy = e.touches[0].clientY - y0;
+    if (locked === null && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) locked = Math.abs(ddx) > Math.abs(ddy) && ddx > 0 ? 'x' : 'y';
+    if (locked !== 'x') return;
+    dx = Math.max(0, Math.min(ddx, 90));
+    row.classList.add('swiping');
+    row.querySelector('.bubble').style.transform = 'translateX(' + dx + 'px)';
+    const ico = row.querySelector('.swipe-ico'); ico.style.opacity = Math.min(1, dx / 60);
+  }, { passive:true });
+  const end = () => {
+    if (!row) return;
+    const r = row; row = null;
+    r.classList.remove('swiping');
+    r.querySelector('.bubble').style.transform = '';
+    r.querySelector('.swipe-ico').style.opacity = 0;
+    if (locked === 'x' && dx >= 60) { if (navigator.vibrate) navigator.vibrate(15); startReply(r.dataset.id); }
+  };
+  listEl.addEventListener('touchend', end); listEl.addEventListener('touchcancel', end);
+})();
+
+/* ---------- Mailbox: messages for a partner who is offline wait (encrypted) on the server ----------
+   The partner's app picks them up the next time it opens. Only ciphertext is stored: the key comes
+   from the Room ID, which the server never sees. Each item is deleted as soon as it is delivered. */
+let boxKey = null, boxId = '', boxFor = '', boxOk = true;
+async function boxInit() {
+  if (!S || !crypto.subtle) return false;
+  if (boxFor === S.room && boxKey) return true;
+  const room = S.room, enc = new TextEncoder();
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('duochat-box|' + room)));
+  const id = [...h.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
+  const base = await crypto.subtle.importKey('raw', enc.encode(room), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name:'PBKDF2', salt: enc.encode('duochat-box-v1'), iterations:150000, hash:'SHA-256' },
+                                            base, { name:'AES-GCM', length:256 }, false, ['encrypt', 'decrypt']);
+  if (!S || S.room !== room) return false;
+  boxKey = key; boxId = id; boxFor = room; return true;
+}
+function b64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+function unb64(str) { const s = atob(str), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+async function seal(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name:'AES-GCM', iv }, boxKey, new TextEncoder().encode(JSON.stringify(obj))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return b64(out);
+}
+async function unseal(str) {
+  const a = unb64(str);
+  const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv: a.slice(0, 12) }, boxKey, a.slice(12));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+const partnerRole = () => isAdmin() ? 'member' : 'admin';
+const myRole = () => isAdmin() ? 'admin' : 'member';
+async function boxPut(key, obj) {
+  if (!boxOk || !sb || !(await boxInit())) return false;
+  try {
+    const { error } = await sb.rpc('duochat_box_put', { p_id:key, p_box:boxId, p_to:partnerRole(), p_payload: await seal(obj) });
+    if (error) { if (/function|schema cache|not found/i.test(error.message || '')) boxOk = false; return false; }
+    return true;
+  } catch { return false; }
+}
+async function boxDel(keys) {
+  if (!boxOk || !sb || !keys.length || !(await boxInit())) return;
+  try { await sb.rpc('duochat_box_del', { p_box:boxId, p_ids:keys }); } catch {}
+}
+async function boxPutMsg(m) {
+  if (m.kind === 'image' && !m.img) return;
+  const p = wireMsg(m); if (m.kind === 'image') { p.kind = 'image'; p.img = m.img; }
+  if (await boxPut('m-' + m.id, { t:'msg', p })) { m.boxed = true; saveHistory(); }
+}
+// After sending: if the partner is offline (or doesn't confirm within a few seconds), leave a mailbox copy
+function boxWatch(m) {
+  const check = () => { if (m.mine && m.status !== 'delivered' && m.status !== 'seen' && msgs.includes(m)) boxPutMsg(m); };
+  if (!peer.online) check(); else setTimeout(check, 6000);
+}
+function boxWatchEdit(m) {
+  const at = m.editedAt;
+  const check = async () => {
+    if (m.editAck === at || m.editedAt !== at || !msgs.includes(m)) return;
+    if (await boxPut('e-' + m.id, { t:'edit', p:{ id:m.id, text:m.text, editedAt:at } })) { m.editBoxed = true; saveHistory(); }
+  };
+  if (!peer.online) check(); else setTimeout(check, 6000);
+}
+let boxBusy = false;
+async function boxFetch() {
+  if (boxBusy || !boxOk || !joined || !sb || !(await boxInit())) return;
+  boxBusy = true;
+  try {
+    const { data, error } = await sb.rpc('duochat_box_get', { p_box:boxId, p_to:myRole() });
+    if (error) { if (/function|schema cache|not found/i.test(error.message || '')) boxOk = false; return; }
+    const done = [], got = [];
+    for (const row of data || []) {
+      done.push(row.id);
+      let item; try { item = await unseal(row.payload); } catch { continue; }
+      if (item?.t === 'msg' && item.p) { onMessage(item.p); if (typeof item.p.id === 'string') got.push(item.p.id.slice(0, 64)); }
+      else if (item?.t === 'edit' && item.p) onEdit(item.p);
+      else if (item?.t === 'ack' && item.p) onAck(item.p);
+    }
+    if (done.length) await boxDel(done);
+    // Leave a receipt in the mailbox too, so the sender's ticks turn ✓✓ even if they are already gone
+    if (got.length) boxPut('a-' + got[got.length - 1], { t:'ack', p:{ ids:got, seen: !document.hidden } });
+  } catch {} finally { boxBusy = false; }
+}
+setInterval(() => { if (joined && !document.hidden) boxFetch(); }, 45000);
+
 /* ---------- Editing my own messages ---------- */
 let editingId = null;
 function startEdit(id) {
   const m = msgs.find(x => x.id === id && x.mine); if (!m) return;
+  cancelReply();
   editingId = id;
   const label = (m.kind === 'image' ? '📷 ' : '') + (m.text || (m.kind === 'image' ? 'Photo caption' : ''));
   $('edit-orig').textContent = label.length > 80 ? label.slice(0, 77) + '…' : label;
@@ -1175,14 +1394,16 @@ function saveEdit(text) {
   editingId = null; $('edit-bar').hidden = true;
   inputEl.value = ''; autosize();
   if (!m || text === m.text) return;
-  m.text = text.slice(0, MAX_TEXT); m.editedAt = Date.now(); m.editAck = 0;
+  m.text = text.slice(0, MAX_TEXT); m.editedAt = nowMs(); m.editAck = 0;
   saveHistory(); refreshNode(m);
   sendEdit(m);
 }
 function sendEdit(m) {
   // Not delivered yet? The normal (re)delivery already carries the new text.
   if (m.status === 'pending') return;
+  if (m.boxed && m.status === 'sent') boxPutMsg(m);           // the mailbox copy gets the new text too
   bcast('edit', { id:m.id, text:m.text, editedAt:m.editedAt });
+  boxWatchEdit(m);
 }
 // Partner just came online: re-send edits they may have missed
 function resendEdits() {
@@ -1201,7 +1422,7 @@ function onEdit(p) {
 }
 function onEditAck(p) {
   const m = p && msgs.find(x => x.id === p.id && x.mine);
-  if (m && Number(p.editedAt) === m.editedAt) { m.editAck = m.editedAt; saveHistory(); }
+  if (m && Number(p.editedAt) === m.editedAt) { m.editAck = m.editedAt; saveHistory(); if (m.editBoxed) { m.editBoxed = false; boxDel(['e-' + m.id]); } }
 }
 
 function sendCurrent() {
@@ -1209,7 +1430,7 @@ function sendCurrent() {
   const text = input.value.replace(/\s+$/, '').replace(/^\s*\n/, '');
   if (!text.trim() || !S) return;
   if (editingId) { saveEdit(text); stopTyping(); input.focus(); return; }
-  const m = { id: randHex(10), from: myId, name: S.name, text: text.slice(0, MAX_TEXT), ts: Date.now(), mine:true, status:'pending' };
+  const m = { id: randHex(10), from: myId, name: S.name, text: text.slice(0, MAX_TEXT), ts: nowMs(), mine:true, status:'pending', ...takeReply() };
   addMessage(m);
   input.value = ''; autosize(); stopTyping();
   deliver(m);
@@ -1237,6 +1458,7 @@ inputEl.addEventListener('keydown', e => {
   // Enter = send, Shift+Enter = new line (ignore while an IME is composing)
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendCurrent(); }
   if (e.key === 'Escape' && editingId) { e.preventDefault(); cancelEdit(); }
+  else if (e.key === 'Escape' && replyTo) { e.preventDefault(); cancelReply(); }
 });
 inputEl.addEventListener('blur', () => setTimeout(stopTyping, 300));
 inputEl.addEventListener('focus', () => setTimeout(scrollToBottom, 250));
@@ -1348,14 +1570,14 @@ $('btn-test').onclick = testNotifications;
 $('btn-clear').onclick = async () => {
   if (isAdmin()) {
     if (!confirm('Clear the chat for BOTH of you?')) return;
-    const now = Date.now();
+    const now = Math.max(Date.now(), nowMs());
     clearUpTo(now);
     await sendAdmin('clear', {}, now);
     toast(joined && peer.online ? 'Chat cleared for both 🧹' : 'Chat cleared 🧹\nPartner is offline — their copy is cleared as soon as they come online.', 4000);
   } else {
     if (!msgs.length) { toast('Chat is already empty.'); return; }
     if (!confirm('Clear this chat on THIS device only?')) return;
-    clearUpTo(Date.now());
+    clearUpTo(Math.max(Date.now(), nowMs()));
     toast('Chat cleared on this device 🧹');
   }
 };
@@ -1379,7 +1601,7 @@ document.addEventListener('visibilitychange', () => {
   if (!S || $('chat').hidden) return;
   // After a long sleep (mobile), sockets are often silently dead → force a fresh connection
   if (!joined || (hiddenSince && Date.now() - hiddenSince > 3 * 60e3)) { retryDelay = 1000; connect(); }
-  else { trackMe(); sendSeen(); flushOutbox(); }
+  else { trackMe(); sendSeen(); flushOutbox(); boxFetch(); }
   hiddenSince = 0;
 });
 window.addEventListener('online', () => { if (S) { retryDelay = 1000; connect(); } });

@@ -28,6 +28,13 @@ Read this file before you change anything. It covers what the owner wants, how t
 12. **The message box must stay above the phone keyboard** (this was fixed for the APK).
 13. The repo stays **public**. The owner chose this, because a private repo on a free plan turns off Pages, and the APK link would need a GitHub login.
 
+14. **Swipe right on a message to reply** (WhatsApp-style quote). On a computer, a ↩ button appears on hover. Tapping the quote jumps to the original.
+15. **Messages must reach an offline partner.** Before this, a message sent while the other person was offline was lost if the sender also went offline. Now an **encrypted mailbox** in Supabase holds it until the recipient opens the app (see §5).
+16. **Rename the partner.** Tap the partner's name or avatar in the header. The nickname is local to that device.
+17. **Message time must not depend on device clocks.** The partner's laptop clock can be minutes off. Times now come from the **server clock** (see §5).
+
+> Design change: the original spec said "no database tables". Requirement 15 can't be met without server storage, so one table was added. It holds only ciphertext, and each item is deleted once it's delivered.
+
 ## 3. Live resources
 
 | What | Where |
@@ -36,6 +43,7 @@ Read this file before you change anything. It covers what the owner wants, how t
 | Website (GitHub Pages, legacy build from `main` root) | https://kuldeeprajora.github.io/duo-chat/ |
 | APK (always the latest) | https://github.com/kuldeeprajora/duo-chat/releases/download/latest-apk/DuoChat.apk |
 | Supabase project | `vppqikihovlznnktemcq` (Realtime on, public channel access on). Only the **publishable** key is used, and it sits in `index.html` meta tags. The secret key is never used. |
+| Supabase DB objects | Created by `supabase-setup.sql` (already run once on 2026-12-21; safe to re-run): table `duochat_mailbox` (RLS on, no direct access for anon), RPCs `duochat_now`, `duochat_box_put`, `duochat_box_get`, `duochat_box_del`. |
 | ntfy | public https://ntfy.sh, no account. Topics are random `duochat-<hex>` names. |
 | Repo secret | `ANDROID_DEBUG_KEYSTORE`: a base64 PKCS12 keystore (password `android`, alias `androiddebugkey`). It gives every APK the same signature, so new builds install as updates. **Do not regenerate it.** A different key forces an uninstall, and the app data (admin key, history) would be lost. |
 
@@ -48,6 +56,7 @@ Read this file before you change anything. It covers what the owner wants, how t
 | `icon.svg`, `icon-192.png`, `icon-512.png`, `assets/icon-only.png` | Icons. The 1024 px one is used by `@capacitor/assets` for the APK. |
 | `.github/workflows/android-apk.yml` | Builds the APK on every push to `main` and replaces the `latest-apk` release. |
 | `README.md` | User-facing setup and usage guide. |
+| `supabase-setup.sql` | Creates the mailbox table and RPC functions. Run it in the Supabase SQL Editor for a new project. |
 | `.claude/launch.json` | Local test server: `python3 -m http.server 8765 --bind 127.0.0.1`. |
 | `DuoChat.apk`, `DuoChat.zip` | Local copies only (git-ignored). |
 
@@ -79,12 +88,28 @@ Broadcast uses `self:false, ack:true`. Events:
 | `ack` | `{ids, seen}`: delivered or seen |
 | `typing` | `{name, typing}` |
 | `edit` / `eack` | `{id, text, editedAt}` / ack of that edit |
+| (msg/img fields) | optional `reply: {id, name, text≤150, img}`, the quoted message |
 | `admin` | a signed admin command |
 | presence `sync` | meta `{name, visible, at, topic, role, apub}` |
 
 - **Reliability:** messages stay `pending`/`sent` until acked, and are re-sent when the partner comes back online (`flushOutbox`). Duplicates are dropped by id but always re-acked. A late copy carrying a newer `editedAt` updates the text. Unacked edits are re-sent on presence join (`resendEdits`).
 - **Reconnect:** a `connGen` generation counter, `removeAllChannels()` before re-creating, exponential retry, a 15 s watchdog, and a forced reconnect after more than 3 minutes hidden.
 - **Room change guard:** the admin can't change room or server while the partner is offline without confirming. If the partner is online, a signed `move` is sent first.
+
+### Server clock (message times)
+- `syncClock()` calls RPC `duochat_now` (server ms) on every connect and every 10 min. `clockOffset` = server − local, stored in `duochat.clockoff`. `nowMs()` = `Date.now() + clockOffset`.
+- Every new message `ts`, every `editedAt`, "last seen" and clear cut-offs use `nowMs()`. Ordering therefore follows real time, whatever the device clocks say. Admin command replay counters still use local `Date.now()`, to stay compatible with stored `lastv` values.
+
+### Offline mailbox (Supabase table, ciphertext only)
+- `boxInit()` derives the mailbox id = first 16 bytes (hex) of SHA-256(`'duochat-box|' + room`), and the AES-GCM-256 key = PBKDF2(room, salt `duochat-box-v1`, 150k iterations, SHA-256). The server never sees the room name or the key.
+- **Sender:** after `deliver(m)`, `boxWatch(m)` stores a copy (`m-<id>`, to the partner's role) right away if the partner is offline, or after 6 s if no ack arrived. Unacked edits are stored the same way (`e-<id>`). When an ack arrives, the copy is deleted (`m.boxed` / `m.editBoxed` flags).
+- **Receiver:** `boxFetch()` runs on connect, when the tab becomes visible, and every 45 s. It decrypts each item and feeds it to `onMessage` / `onEdit` / `onAck`, deletes the items, then stores a **receipt** (`a-<id>`, type `ack`) for the sender. The sender's ticks turn ✓✓ even if the two are never online at the same time.
+- If the RPCs are missing (`boxOk=false`), the app silently falls back to Realtime-only behaviour.
+- Mailbox items expire after 30 days (purged on each put).
+
+### Reply and rename
+- `startReply(id)` / `takeReply()`. Each `.row` holds a `.swipe-ico`, the bubble and a `.reply-btn`. Touch handlers on `#msgs` lock to horizontal movement after 8 px, and a swipe of 60 px or more triggers a reply. Rows have `touch-action: pan-y`.
+- Partner nickname: `localStorage['duochat.alias.<room>']`. `peerLabel()` = nickname → the partner's presence name → "Partner". Used in the header, bubble names, quotes and notification titles.
 
 ### Photos
 - `compressImage`: canvas → JPEG. Max side starts at 1280 and quality at 0.8, both shrinking until the result is ≤ `IMG_MAX` (450k chars of data URL, ~330 KB).
@@ -129,7 +154,9 @@ The website updates automatically through Pages about a minute after each push.
 
 ## 8. Verified vs not verified
 
-**Verified on real Supabase:** messages both ways and ticks to Seen; typing; presence; signed config and clear; rejection of forged commands; room move; rejoin by Room ID with TOFU key; one-click invite; missed messages, edits and photos delivered after reconnect; admin-only notifications (partner → admin ntfy ping with generic text; admin → no ping); edit sync; photo send both ways (a 2400×1800 photo compressed to 195 KB in 5 chunks); keyboard fix with a mocked plugin in a phone-sized viewport.
+**Verified on real Supabase (2026-12-21):** swipe and ↩ reply with quote; partner rename; with the partner's clock set 2 minutes behind, the offset was detected (120 s) and message order stayed correct on both sides; partner sends text and a photo while the admin is offline, then goes offline, and the admin opens and receives both; the reverse direction; mailbox receipts turned the sender's ticks to Seen without overlap; mailbox empty afterwards; anon cannot read the table directly.
+
+**Verified earlier:** messages both ways and ticks to Seen; typing; presence; signed config and clear; rejection of forged commands; room move; rejoin by Room ID with TOFU key; one-click invite; missed messages, edits and photos delivered after reconnect; admin-only notifications (partner → admin ntfy ping with generic text; admin → no ping); edit sync; photo send both ways (a 2400×1800 photo compressed to 195 KB in 5 chunks); keyboard fix with a mocked plugin in a phone-sized viewport.
 
 **Not verified:**
 - The APK on a real phone (install, keyboard fix, background behaviour).
@@ -138,9 +165,10 @@ The website updates automatically through Pages about a minute after each push.
 - The helper bar, because notification permission was denied in the test browser.
 
 ## 9. Ideas not built yet
-Delete-for-everyone, reply/quote, voice notes, read receipts per photo, end-to-end encryption of payloads with a key derived from the Room ID (would also protect against anyone who learns the room name), and a desktop EXE (wrap the site with Tauri or Electron, or simply "Install app" from Chrome/Edge).
+Delete-for-everyone, voice notes, read receipts per photo, end-to-end encryption of payloads with a key derived from the Room ID (would also protect against anyone who learns the room name), and a desktop EXE (wrap the site with Tauri or Electron, or simply "Install app" from Chrome/Edge).
 
 ## 10. Rules to keep
+- Never store plaintext in the mailbox. Always `seal()` first.
 - Never put the Supabase **secret** key or any keystore or password in the repo. The publishable key is fine.
 - Never send message text to ntfy.
 - Keep it a single `index.html` with no build step for the website.
