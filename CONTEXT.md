@@ -44,8 +44,8 @@ Read this file before you change anything. It covers what the owner wants, how t
 25. **Days together and countdown:** "Our space" (⋮ menu, or tap the strip under the header) holds *Together since*, *Next time we meet* and *Our song*. A thin strip under the header shows "N days together · N days to go · Our song". Shared, **either person can change it**.
 26. **Voice notes:** when the message box is empty, the send button is a 🎤. Tap to record (max 2 min), then 🗑️ discard or ➤ send. Works on the partner's laptop mic too.
 27. **Our song / song links:** a YouTube or Spotify link in a message shows a player card (tap to play inside the chat).
-29. **Links play inside the app.** A song or video link must play right in UsTalks, without leaving the app or website.
 28. **Wallpaper from both sides** with a choice of **Both of us** or **Just me**, plus a **brightness slider** (this device only).
+29. **Links play inside the app.** A song or video link must play right in UsTalks, without leaving the app or website.
 
 > Vibration: Android APK (Haptics plugin) and Android Chrome. Laptops and iPhone Safari don't vibrate; that is a platform limit. The owner asked for vibration on *their* phone; the partner is on a laptop, so in practice only the owner feels it.
 
