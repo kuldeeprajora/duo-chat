@@ -111,9 +111,8 @@
   .hx{ border:0; background:transparent; color:#a9a3d9; font-size:14px; padding:4px; }
 
   /* ================= Messages ================= */
-  #msgs{ flex:1; overflow-y:auto; overscroll-behavior:contain; padding:10px 10px 6px;
-    background-color:var(--bg);
-    background-image:radial-gradient(#ffffff0a 1px, transparent 1px); background-size:22px 22px; background-attachment:local; }
+  #msgs{ flex:1; overflow-y:auto; overscroll-behavior:contain; padding:10px 10px 6px; position:relative; z-index:1; background:transparent; }
+  #wall{ position:absolute; inset:0; z-index:0; background:radial-gradient(#ffffff0a 1px, transparent 1px) 0 0/22px 22px, #0d0f17; transition:filter .15s; }
   .empty{ margin:30px auto; max-width:330px; text-align:center; font-size:13px; color:#d1d7db;
     background:#1d2133dd; border-radius:14px; padding:12px 14px; }
   .empty b{ color:var(--peer); }
@@ -158,8 +157,8 @@
   .eb-txt span{ color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .tick{ font-size:12px; letter-spacing:-3px; padding-right:3px; }
   .tick.seen{ color:var(--accent2); }
-  #typing{ padding:0 14px 4px; font-size:12.5px; color:var(--accent); font-style:italic; background:var(--bg); min-height:0; }
-  #jump{ position:absolute; right:14px; bottom:76px; width:40px; height:40px; border-radius:50%; border:0;
+  #typing{ padding:0 14px 4px; font-size:12.5px; color:var(--accent); font-style:italic; background:transparent; min-height:0; position:relative; z-index:1; }
+  #jump{ z-index:2; position:absolute; right:14px; bottom:76px; width:40px; height:40px; border-radius:50%; border:0;
     background:var(--header); color:var(--text); box-shadow:0 2px 6px #0008; font-size:18px; }
   .chat-wrap{ position:relative; flex:1; display:flex; flex-direction:column; min-height:0; }
 
@@ -233,11 +232,84 @@
   .shutter{ width:74px; height:74px; border-radius:50%; border:5px solid #fff; background:#ffffff30; }
   .shutter:active{ background:#fff; }
   /* wallpaper picker */
-  .wp-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; padding:4px 6px 10px; }
-  .wp{ aspect-ratio:3/5; border-radius:12px; border:2px solid transparent; cursor:pointer; position:relative; overflow:hidden; background-size:cover; background-position:center; }
+  .wp-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:8px; padding:12px 6px 10px; }
+  .wp{ aspect-ratio:1/1; border-radius:12px; border:2px solid transparent; cursor:pointer; position:relative; overflow:hidden; background-size:cover; background-position:center; }
   .wp.on{ border-color:#fff; }
   .wp span{ position:absolute; left:0; right:0; bottom:0; font-size:11px; text-align:center; background:#0008; padding:3px 0; }
   .wp.photo{ display:grid; place-items:center; background:#ffffff10; font-size:26px; }
+
+  /* header heart */
+  .heart-btn{ color:#ff7aa8; }
+  .heart-btn.beat svg{ animation:beat .7s ease; }
+  @keyframes beat{ 0%{ transform:scale(1); } 25%{ transform:scale(1.35); } 45%{ transform:scale(.95); } 65%{ transform:scale(1.2); } 100%{ transform:scale(1); } }
+  /* Our space strip */
+  .us-strip{ display:flex; gap:6px; padding:6px 10px; background:var(--header); border-bottom:1px solid var(--border); overflow-x:auto; scrollbar-width:none; cursor:pointer; }
+  .us-strip::-webkit-scrollbar{ display:none; }
+  .us-chip{ display:inline-flex; align-items:center; gap:5px; flex:none; font-size:12.5px; padding:4px 10px; border-radius:20px; background:#ffffff0d; color:#d9d5ff; white-space:nowrap; }
+  .us-chip b{ font-weight:400; }
+  .us-stats{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:4px 4px 8px; }
+  .us-card{ background:#ffffff0a; border-radius:14px; padding:14px 12px; text-align:center; }
+  .us-card b{ display:block; font-size:30px; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .us-card span{ font-size:12.5px; color:var(--muted); }
+  .field-label{ display:block; font-size:13px; color:var(--muted); margin:12px 6px 5px; }
+  .us-input{ width:calc(100% - 12px); margin:0 6px; padding:11px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); font:inherit; font-size:15px; color-scheme:dark; }
+  .sheet-box .btn.primary{ width:calc(100% - 12px); margin:16px 6px 4px; }
+  .sheet-head{ font-size:17px; font-weight:600; padding:0 10px 10px; }
+  .sheet-hint{ font-size:12px; color:var(--muted); padding:4px 10px 8px; }
+  /* segmented control */
+  .seg{ display:flex; background:#ffffff0d; border-radius:12px; padding:3px; margin:0 6px; }
+  .seg button{ flex:1; border:0; background:transparent; padding:9px; border-radius:9px; font-weight:600; color:var(--muted); }
+  .seg button.on{ background:var(--grad); color:#fff; }
+  /* brightness */
+  .bright{ margin:4px 6px 0; padding:12px 6px 0; border-top:1px solid var(--border); }
+  .bright-top{ display:flex; justify-content:space-between; font-size:14px; padding:0 4px 8px; }
+  .bright-val{ color:var(--muted); }
+  .bright input{ width:100%; accent-color:#9a6cf6; }
+  /* songs */
+  .song{ position:relative; display:block; margin:4px 0 4px; border-radius:10px; overflow:hidden; background:#0005; cursor:pointer; width:min(300px, 66vw); }
+  .sheet-box .song{ width:auto; margin:0 6px; }
+  .song img{ display:block; width:100%; aspect-ratio:16/9; object-fit:cover; }
+  .song-play{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:54px; height:38px; border-radius:10px; background:#ff0033e6; color:#fff; display:grid; place-items:center; font-size:18px; }
+  .song.sp:not(:has(iframe)){ display:flex; align-items:center; gap:10px; padding:12px; background:#1db95433; }
+  .song-ic{ font-size:22px; } .song-tx{ font-weight:600; }
+  .song iframe{ display:block; width:100%; border:0; }
+  .song-yt{ aspect-ratio:16/9; height:auto; }
+  .song-sp{ height:152px; } .song-sp.tall{ height:352px; }
+  .song-open{ display:block; font-size:12px; padding:5px 8px; color:var(--accent2) !important; text-decoration:none; background:#0004; }
+  /* jumbo emoji */
+  .text.jumbo{ font-size:40px; line-height:1.15; }
+  .row:has(.text.jumbo) .bubble{ background:transparent !important; box-shadow:none; }
+  /* voice notes */
+  #send .i-mic{ display:none; } #send.mic .i-mic{ display:block; } #send.mic .i-send{ display:none; }
+  .rec{ flex:1; display:flex; align-items:center; gap:10px; background:var(--input); border:1px solid var(--border); border-radius:24px; padding:0 4px 0 2px; min-height:46px; }
+  .rec-dot{ width:10px; height:10px; border-radius:50%; background:#ff4d6d; animation:pulse 1s infinite; }
+  @keyframes pulse{ 50%{ opacity:.25; } }
+  #rec-time{ font-variant-numeric:tabular-nums; font-weight:600; }
+  .rec-hint{ flex:1; color:var(--muted); font-size:13px; }
+  #rec-send{ width:40px; height:40px; border-radius:50%; border:0; background:var(--grad); display:grid; place-items:center; }
+  #rec-send svg{ width:20px; height:20px; fill:#fff; margin-left:2px; }
+  .voice{ display:flex; align-items:center; gap:10px; min-width:200px; padding:2px 0 4px; }
+  .vbtn{ width:38px; height:38px; flex:none; border-radius:50%; border:0; background:#ffffff26; color:#fff; font-size:14px; }
+  .row:not(.mine) .vbtn{ background:var(--grad); }
+  .vbar{ flex:1; height:4px; border-radius:2px; background:#ffffff33; position:relative; cursor:pointer; }
+  .vbar i{ position:absolute; left:0; top:0; bottom:0; width:0; border-radius:2px; background:#fff; }
+  .vtime{ font-size:12px; color:#ffffffb0; font-variant-numeric:tabular-nums; }
+  /* thinking-of-you card in the chat */
+  .row.sys{ justify-content:center; margin:8px 0; }
+  .bubble.nudge{ background:#ff7aa81f !important; border:1px solid #ff7aa84d; border-radius:20px; padding:6px 14px; font-size:13.5px; color:#ffd1e1; box-shadow:none; }
+  .bubble.nudge .meta{ margin-top:2px; }
+  /* effects */
+  .fx{ position:fixed; inset:0; pointer-events:none; z-index:90; overflow:hidden; }
+  .fx-heart{ position:absolute; bottom:-60px; animation:floatUp linear forwards; opacity:0; }
+  @keyframes floatUp{ 0%{ transform:translate(0,0) scale(.6); opacity:0; } 12%{ opacity:1; } 100%{ transform:translate(var(--dx), -110vh) scale(1.15); opacity:0; } }
+  .fx-conf{ position:absolute; top:-20px; width:8px; height:14px; border-radius:2px; animation:fall linear forwards; }
+  @keyframes fall{ to{ transform:translateY(110vh) rotate(var(--rot)); } }
+  .toy{ position:fixed; inset:0; z-index:95; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; background:radial-gradient(circle, #ff4f8b33 0%, #0d0f17e6 70%); animation:fadeIn .25s ease; transition:opacity .5s; }
+  .toy.out{ opacity:0; }
+  .toy-heart{ font-size:110px; animation:heartbeat 1.1s ease-in-out infinite; filter:drop-shadow(0 0 30px #ff4f8b99); }
+  .toy-text{ font-size:20px; font-weight:600; text-align:center; padding:0 20px; }
+  @keyframes heartbeat{ 0%,100%{ transform:scale(1); } 15%{ transform:scale(1.25); } 30%{ transform:scale(1); } 45%{ transform:scale(1.18); } }
+  @keyframes fadeIn{ from{ opacity:0; } }
 </style>
 </head>
 <body>
@@ -335,10 +407,14 @@
         <div class="nm" id="peer-name">Partner</div>
         <div class="st" id="peer-status">connecting…</div>
       </div>
+      <button class="icon-btn heart-btn" id="btn-heart" title="Thinking of you" aria-label="Send thinking of you">
+        <svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.5 1.1 4.3 2.4h2c.8-1.3 2.2-2.4 4.3-2.4 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>
+      </button>
       <button class="icon-btn" id="btn-menu" title="Menu" aria-label="Menu">
         <svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
       </button>
     </header>
+    <div id="us-strip" class="us-strip" hidden></div>
     <div id="conn" hidden></div>
     <div id="helper" class="helper" hidden>
       <span id="helper-text"></span>
@@ -347,6 +423,7 @@
     </div>
 
     <div class="chat-wrap">
+      <div id="wall"></div>
       <div id="msgs" aria-live="polite">
         <div class="empty" id="empty">🔒 Messages are <b>not stored anywhere</b>.<br>They exist only in this tab and disappear when you close it or tap 🗑️.</div>
       </div>
@@ -364,19 +441,27 @@
     </div>
     <footer>
       <div class="composer">
-        <button id="attach" class="icon-btn" title="Gallery se photo" aria-label="Send photo from gallery">
+        <button id="attach" class="icon-btn" title="Send a photo" aria-label="Send photo from gallery">
           <svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/></svg>
         </button>
         <textarea id="input" rows="1" placeholder="Message" enterkeyhint="send" autocomplete="off" maxlength="4000"></textarea>
-        <button id="camera" class="icon-btn" title="Camera se photo khicho" aria-label="Take a photo">
+        <button id="camera" class="icon-btn" title="Take a photo" aria-label="Take a photo">
           <svg viewBox="0 0 24 24"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>
         </button>
       </div>
       <input id="file" type="file" accept="image/*" hidden>
       <input id="file-cam" type="file" accept="image/*" capture="environment" hidden>
-      <button id="send" aria-label="Send" disabled>
-        <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+      <button id="send" class="mic" aria-label="Send or record a voice message">
+        <svg class="i-send" viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+        <svg class="i-mic" viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg>
       </button>
+      <div id="rec" class="rec" hidden>
+        <button id="rec-cancel" class="icon-btn" title="Discard" aria-label="Discard recording">
+          <svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+        </button>
+        <span class="rec-dot"></span><span id="rec-time">0:00</span><span class="rec-hint">Recording…</span>
+        <button id="rec-send" aria-label="Send voice message"><svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
+      </div>
     </footer>
   </section>
 </div>
@@ -399,19 +484,19 @@
 <!-- Phone alerts setup (admin) -->
 <div id="nsetup" class="overlay" hidden>
   <div class="pv-box ns-box">
-    <div class="ns-head"><b>🔔 Phone pe alert chalu karo</b><button id="ns-x" class="hx" aria-label="Close">✕</button></div>
-    <div class="hint" style="margin:0">Partner ka message aaye toh phone pe alert aayega — app band ho, phone lock ho, tab bhi. Sirf ek baar karna hai (2 minute).</div>
-    <div class="ns-step"><span class="ns-n">1</span><div><b>“ntfy” app install karo</b> (free, chhota sa app jo alert pahunchata hai)
+    <div class="ns-head"><b>🔔 Turn on phone alerts</b><button id="ns-x" class="hx" aria-label="Close">✕</button></div>
+    <div class="hint" style="margin:0">Get an alert on your phone whenever your partner messages you, even when the app is closed or the phone is locked. One-time setup, about 2 minutes.</div>
+    <div class="ns-step"><span class="ns-n">1</span><div><b>Install the “ntfy” app</b> (free, it delivers the alerts)
       <div class="ns-btns"><a id="ns-play" class="btn primary" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Android: Install ntfy</a>
       <a id="ns-ios" class="btn ghost" target="_blank" rel="noopener" href="https://apps.apple.com/app/ntfy/id1625396347">iPhone</a></div></div></div>
-    <div class="ns-step"><span class="ns-n">2</span><div><b>Subscribe dabao</b> — yeh button ntfy app khol dega, wahan <b>Subscribe</b> dabana
+    <div class="ns-step"><span class="ns-n">2</span><div><b>Subscribe</b> — this opens the ntfy app; tap <b>Subscribe</b> there
       <div class="ns-btns"><a id="ns-sub" class="btn primary" href="#">Open in ntfy → Subscribe</a></div>
-      <div class="hint" style="margin:6px 0 0">Button kaam na kare toh ntfy app mein <b>+</b> dabao aur yeh topic daalo:
+      <div class="hint" style="margin:6px 0 0">If the button doesn’t work, tap <b>+</b> in ntfy and enter this topic:
         <code id="ns-topic"></code> <button id="ns-copy" class="btn ghost ns-mini" type="button">Copy</button></div></div></div>
-    <div class="ns-step"><span class="ns-n">3</span><div><b>Test karo</b>
-      <div class="ns-btns"><button id="ns-test" class="btn primary" type="button">Test alert bhejo</button></div>
-      <div id="ns-ask" hidden><div class="hint" style="margin:6px 0">Phone pe “UsTalks ✅” alert aaya?</div>
-        <div class="ns-btns"><button id="ns-yes" class="btn primary" type="button">Haan, aa gaya ✅</button><button id="ns-no" class="btn ghost" type="button">Nahi aaya</button></div></div>
+    <div class="ns-step"><span class="ns-n">3</span><div><b>Send a test</b>
+      <div class="ns-btns"><button id="ns-test" class="btn primary" type="button">Send test alert</button></div>
+      <div id="ns-ask" hidden><div class="hint" style="margin:6px 0">Did “UsTalks ✅” show up on your phone?</div>
+        <div class="ns-btns"><button id="ns-yes" class="btn primary" type="button">Yes, it arrived ✅</button><button id="ns-no" class="btn ghost" type="button">No, it didn’t</button></div></div>
       <div id="ns-tips" class="hint" hidden></div></div></div>
   </div>
 </div>
@@ -557,8 +642,6 @@ async function syncAdminState() {
   await sendConfig();
   const clear = localStorage.getItem('duochat.admincmd.clear.' + S.room);
   if (clear) { try { await bcast('admin', JSON.parse(clear)); } catch {} }
-  const wall = localStorage.getItem('duochat.admincmd.wall.' + S.room);
-  if (wall) { try { await bcast('admin', JSON.parse(wall)); } catch {} }
 }
 
 async function onAdmin(p) {
@@ -579,10 +662,7 @@ async function onAdmin(p) {
   } else if (cmd.t === 'clear') {
     clearUpTo(cmd.v); toast('🧹 Admin cleared the chat');
   } else if (cmd.t === 'wall') {
-    const id = String(d.id || 'def'), img = typeof d.img === 'string' ? d.img : '';
-    if (!(id in WALLS) && !(id === 'photo' && img.length <= 80000 && IMG_RE.test(img))) return;
-    try { localStorage.setItem(wallKey(), JSON.stringify({ v:cmd.v, id, img: id === 'photo' ? img : '' })); } catch {}
-    applyWall(); if (!isAdmin()) toast('🖼️ Admin ne naya wallpaper lagaya');
+    onWall({ v:cmd.v, id:d.id, img:d.img });            // older admin-only wallpaper command (still understood)
   } else if (cmd.t === 'move' && d.url && d.key && d.room) {
     S = Object.assign({}, S, { url:String(d.url), key:String(d.key), room:String(d.room) });
     saveSettings(); loadCfg(); loadHistory();
@@ -728,7 +808,7 @@ document.querySelectorAll('#role-pick .btn').forEach(b => b.onclick = () => { fo
 
 function showChat() {
   $('setup').hidden = true; $('chat').hidden = false;
-  updateEmptyText(); renderPeer(); applyWall(); scrollToBottom(); updateHelper();
+  updateEmptyText(); renderPeer(); applyWall(); renderUs(); scrollToBottom(); updateHelper();
   if (IN_APP && isAdmin()) nativeNotifReady();   // Android: ask once for notification permission
 }
 
@@ -745,9 +825,9 @@ function updateHelper() {
   else if (S && S.myTopic && localStorage.getItem('duochat.ntfyok') !== '1' && !dismissed('phone')) step = 'phone';
   bar.hidden = !step || !S; bar.dataset.step = step || '';
   txt.replaceChildren(); btn.textContent = '';
-  if (step === 'notif') { txt.textContent = '🔔 New message aaye toh pata chale?'; btn.textContent = 'Turn on alerts'; }
-  else if (step === 'install') { txt.textContent = '📌 Ise app jaisa install karo — ek click mein khulega.'; btn.textContent = 'Install'; }
-  else if (step === 'phone') { txt.textContent = '🔔 App band ho tab bhi partner ke message ka alert chahiye?'; btn.textContent = 'Set up (2 min)'; }
+  if (step === 'notif') { txt.textContent = '🔔 Get notified about new messages?'; btn.textContent = 'Turn on alerts'; }
+  else if (step === 'install') { txt.textContent = '📌 Install UsTalks as an app for one-tap access.'; btn.textContent = 'Install'; }
+  else if (step === 'phone') { txt.textContent = '🔔 Get alerts even when the app is closed?'; btn.textContent = 'Set up (2 min)'; }
 }
 $('helper-btn').onclick = async () => {
   const step = $('helper').dataset.step;
@@ -872,6 +952,13 @@ function renderAll() {
 function makeEmpty() { const d = document.createElement('div'); d.id = 'empty'; d.className = 'empty'; return d; }
 
 // Turn plain text into text nodes + safe <a> links (never uses innerHTML → no XSS)
+// 1–3 emoji and nothing else → shown big
+function isJumbo(text) {
+  const t = (text || '').trim(); if (!t || t.length > 24) return false;
+  if (!/^[\p{Extended_Pictographic}\p{Emoji_Component}\u200d\ufe0f\s]+$/u.test(t) || !/\p{Extended_Pictographic}/u.test(t)) return false;
+  const n = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(t.replace(/\s+/g, ''))].length : 1;
+  return n <= 3;
+}
 function linkify(el, text) {
   const re = /(https?:\/\/[^\s<>"']+)/g; let last = 0, m;
   while ((m = re.exec(text))) {
@@ -891,6 +978,13 @@ function appendNode(m, prev) {
   const first = !prev || prev.mine !== m.mine || m.ts - prev.ts > 5 * 60e3 ||
                 new Date(prev.ts).toDateString() !== new Date(m.ts).toDateString();
   const row = document.createElement('div');
+  if (m.kind === 'nudge' && !m.deleted) {          // "thinking of you": a small centred card, not a bubble
+    row.className = 'row sys';
+    const b = document.createElement('div'); b.className = 'bubble nudge';
+    const t = document.createElement('div'); t.className = 'text'; fillText(t, m); b.append(t);
+    row.append(b); row.dataset.id = m.id; listEl.append(row); nodeById.set(m.id, row); paintReacts(m);
+    return;
+  }
   row.className = 'row' + (m.mine ? ' mine' : '') + (first ? ' first' : '');
   const b = document.createElement('div'); b.className = 'bubble';
   if (first) { const n = document.createElement('div'); n.className = 'name'; n.textContent = m.mine ? (m.name || 'You') : peerLabel(m.name); b.append(n); }
@@ -925,13 +1019,18 @@ function fillText(t, m) {
   if (m.mine) {
     const tk = document.createElement('span'); tk.className = 'tick'; meta.append(tk);
   }
+  if (m.kind === 'nudge') {
+    const d = document.createElement('span');
+    d.textContent = m.mine ? '💗 You sent a “thinking of you”' : '💗 ' + peerLabel(m.name) + ' is thinking of you';
+    t.append(d, meta); return;
+  }
   if (m.reply && m.reply.id) {
     const r = m.reply, orig = msgs.find(x => x.id === r.id);
     const mineQ = orig ? orig.mine : false;
     const q = document.createElement('div'); q.className = 'quote' + (mineQ ? ' me' : '');
     const qb = document.createElement('b'); qb.textContent = mineQ ? 'You' : peerLabel(orig ? orig.name : r.name);
     const qs = document.createElement('span');
-    const src = orig && orig.deleted ? '🚫 Deleted message' : orig ? ((orig.kind === 'image' ? '📷 ' : '') + (orig.text || (orig.kind === 'image' ? 'Photo' : ''))) : ((r.img ? '📷 ' : '') + (r.text || (r.img ? 'Photo' : '')));
+    const src = orig ? mediaLabel(orig) : ((r.img ? '📷 ' : '') + (r.text || (r.img ? 'Photo' : '')));
     qs.textContent = src.length > 150 ? src.slice(0, 147) + '…' : src;
     q.append(qb, qs);
     q.onclick = ev => { ev.stopPropagation(); jumpTo(r.id); };
@@ -947,7 +1046,15 @@ function fillText(t, m) {
       const g = document.createElement('div'); g.className = 'photo-gone'; g.textContent = '📷 Photo (not kept on this device)'; t.append(g);
     }
   }
-  linkify(t, m.text); t.append(meta);
+  if (m.kind === 'audio') {
+    if (m.img) t.append(voicePlayer(m));
+    else { const g = document.createElement('div'); g.className = 'photo-gone'; g.textContent = '🎤 Voice message (not kept on this device)'; t.append(g); }
+  }
+  const song = !m.kind && parseSong(m.text);
+  if (!m.kind && !m.reply && isJumbo(m.text)) t.classList.add('jumbo'); else t.classList.remove('jumbo');
+  linkify(t, m.text);
+  if (song) t.append(songCard(song));
+  t.append(meta);
 }
 function refreshNode(m) {
   const row = nodeById.get(m.id); if (!row) return;
@@ -1003,12 +1110,12 @@ function peerLabel(fallback) { return peerAlias() || peer.name || fallback || 'P
 function renamePeer() {
   if (!S) return;
   const cur = peerAlias() || peer.name || '';
-  const v = prompt('Partner ka naam kya dikhana hai? (sirf aapke device pe)', cur);
+  const v = prompt('Display name for your partner (only on this device):', cur);
   if (v === null) return;
   const nm = v.trim().slice(0, 30);
   if (nm) localStorage.setItem(aliasKey(), nm); else localStorage.removeItem(aliasKey());
   renderPeer(); renderAll();
-  toast(nm ? 'Partner ka naam ab "' + nm + '" dikhega' : 'Naam wapas default pe');
+  toast(nm ? 'Your partner now shows as "' + nm + '"' : 'Name reset');
 }
 $('peer-who').onclick = renamePeer;
 $('peer-avatar').onclick = renamePeer;
@@ -1118,6 +1225,8 @@ async function connect() {
     .on('broadcast', { event:'del' },    ({ payload }) => live() && onDel(payload))
     .on('broadcast', { event:'dack' },   ({ payload }) => live() && onDelAck(payload))
     .on('broadcast', { event:'react' },  ({ payload }) => live() && onReact(payload))
+    .on('broadcast', { event:'wall' },   ({ payload }) => live() && onWall(payload))
+    .on('broadcast', { event:'us' },     ({ payload }) => live() && onUs(payload))
     .on('presence',  { event:'sync' },   () => live() && onPresence())
     .subscribe(async (status, err) => {
       if (!live()) return;
@@ -1185,6 +1294,8 @@ function onPresence() {
     syncAdminState();
     resendEdits();
     msgs.filter(m => m.mine && m.deleted && !m.delAck).forEach(sendDel);
+    { const w = loadWall(); if (w.v) bcast('wall', w); }   // newest shared wallpaper wins on both sides
+    { const u = loadUs(); if (u.v) bcast('us', u); }
   }
   renderPeer();
 }
@@ -1192,8 +1303,9 @@ function onPresence() {
 /* ---------- Incoming ---------- */
 function onMessage(p) {
   if (!p || typeof p.id !== 'string' || typeof p.text !== 'string' || p.from === myId) return;
-  const isImg = p.kind === 'image';
+  const isImg = p.kind === 'image', isAud = p.kind === 'audio', isNudge = p.kind === 'nudge';
   if (isImg && !(typeof p.img === 'string' && IMG_RE.test(p.img))) return;   // only real image data
+  if (isAud && !(typeof p.img === 'string' && p.img.length <= AUD_MAX && AUD_RE.test(p.img))) return;
   if (deadIds.has(p.id)) { bcast('ack', { ids:[p.id], seen:true }); return; }
   // De-duplicate (resends after reconnect), but always re-acknowledge
   const existing = msgs.find(m => m.id === p.id && !m.mine);
@@ -1208,13 +1320,16 @@ function onMessage(p) {
       text: p.text.slice(0, MAX_TEXT), ts: Number(p.ts) || nowMs(), mine:false,
       editedAt: Number(p.editedAt) || 0,
       ...(isImg ? { kind:'image', img:p.img } : {}),
+      ...(isAud ? { kind:'audio', img:p.img, dur: Math.max(0, Math.min(600, Number(p.dur) || 0)) } : {}),
+      ...(isNudge ? { kind:'nudge' } : {}),
       ...cleanReply(p.reply),
     });
+    celebrateIncoming(msgs.find(m => m.id === p.id.slice(0, 64)) || { ts:0 });
     peer.typing = false; clearTimeout(typingHideTimer); renderPeer();
     if (document.hidden) {
       unseen.add(p.id); unread++; updateTitle();
       chime();
-      const body = (isImg ? '📷 Photo' + (p.text ? ': ' : '') : '') + p.text;
+      const body = isNudge ? '💗 Thinking of you' : isAud ? '🎤 Voice message' : (isImg ? '📷 Photo' + (p.text ? ': ' : '') : '') + p.text;
       notify(peerLabel(p.name) || 'New message', body.length > 120 ? body.slice(0, 117) + '…' : body);
     }
   }
@@ -1245,9 +1360,10 @@ function sendSeen() {
 /* ---------- Outgoing ---------- */
 async function deliver(m) {
   if (inflight.has(m.id) || !joined || m.deleted) return;
-  if (m.kind === 'image' && !m.img) return;          // photo data no longer on this device
+  const media = m.kind === 'image' || m.kind === 'audio';
+  if (media && !m.img) return;                        // photo / voice data no longer on this device
   inflight.add(m.id);
-  const res = m.kind === 'image'
+  const res = media
     ? await sendImageChunks(m)
     : await bcast('msg', wireMsg(m));
   inflight.delete(m.id);
@@ -1255,7 +1371,7 @@ async function deliver(m) {
   boxWatch(m);
 }
 function wireMsg(m) {
-  return { id:m.id, from:m.from, name:m.name, text:m.text, ts:m.ts, editedAt:m.editedAt || 0, ...(m.reply ? { reply:m.reply } : {}) };
+  return { id:m.id, from:m.from, name:m.name, text:m.text, ts:m.ts, editedAt:m.editedAt || 0, ...(m.reply ? { reply:m.reply } : {}), ...(m.kind === 'nudge' ? { kind:'nudge' } : {}) };
 }
 
 /* ---------- Photos: compressed in the browser, sent in chunks over Realtime, never stored on a server ---------- */
@@ -1267,6 +1383,7 @@ async function sendImageChunks(m) {
   const n = Math.ceil(m.img.length / IMG_CHUNK);
   for (let i = 0; i < n; i++) {
     const res = await bcast('img', { id:m.id, from:m.from, name:m.name, ts:m.ts, text:m.text, editedAt:m.editedAt || 0,
+                                     ...(m.kind === 'audio' ? { kind:'audio', dur:m.dur || 0 } : {}),
                                      ...(m.reply ? { reply:m.reply } : {}),
                                      n, i, d: m.img.slice(i * IMG_CHUNK, (i + 1) * IMG_CHUNK) });
     if (res !== 'ok') return res;
@@ -1286,7 +1403,7 @@ function onImageChunk(p) {
   if (part.got < n) return;
   partials.delete(p.id);
   onMessage({ id:p.id, from:p.from, name:p.name, ts:p.ts, text:String(p.text || ''), editedAt:p.editedAt,
-              kind:'image', img: part.parts.join(''), reply:p.reply });
+              kind: p.kind === 'audio' ? 'audio' : 'image', dur:p.dur, img: part.parts.join(''), reply:p.reply });
 }
 setInterval(() => { const now = Date.now(); for (const [id, v] of partials) if (now - v.t > 120000) partials.delete(id); }, 30000);
 
@@ -1311,10 +1428,10 @@ async function compressImage(file, maxDim = 1280, limit = IMG_MAX) {
 let pendingImg = null;
 async function openPreview(file, fromCam) {
   camFromCam = !!fromCam;
-  if (!file || !/^image\//.test(file.type)) { toast('Sirf photo (image) bhej sakte ho.'); return; }
-  toast('Photo taiyaar ho rahi hai…', 1500);
+  if (!file || !/^image\//.test(file.type)) { toast('Only images can be sent here.'); return; }
+  toast('Preparing photo…', 1500);
   const data = await compressImage(file);
-  if (!data) { toast('Yeh photo khul nahi paayi. Koi aur photo try karo.'); return; }
+  if (!data) { toast('This photo couldn’t be opened. Try another one.'); return; }
   pendingImg = data;
   $('pv-img').src = data; $('pv-caption').value = $('input').value.trim(); $('pv-info').textContent = 'Size after compression: ' + Math.round(data.length * 0.75 / 1024) + ' KB';
   $('pv-cancel').textContent = camFromCam ? '↺ Retake' : 'Cancel';
@@ -1351,9 +1468,9 @@ function startReply(id) {
   const m = msgs.find(x => x.id === id); if (!m || m.deleted) return;
   if (editingId) cancelEdit();
   replyTo = { id:m.id, name: m.mine ? (S.name || 'You') : (m.name || ''), img: m.kind === 'image',
-              text: (m.text || '').slice(0, 150) };
+              text: (m.kind === 'audio' || m.kind === 'nudge' ? mediaLabel(m) : (m.text || '')).slice(0, 150) };
   $('reply-who').textContent = 'Replying to ' + (m.mine ? 'yourself' : peerLabel(m.name));
-  const label = (m.kind === 'image' ? '📷 ' : '') + (m.text || (m.kind === 'image' ? 'Photo' : ''));
+  const label = mediaLabel(m);
   $('reply-orig').textContent = label.length > 80 ? label.slice(0, 77) + '…' : label;
   $('reply-bar').hidden = false;
   inputEl.focus();
@@ -1367,7 +1484,7 @@ function cleanReply(r) {
 }
 function jumpTo(id) {
   const row = nodeById.get(id);
-  if (!row) { toast('Original message ab chat mein nahi hai'); return; }
+  if (!row) { toast('The original message is no longer in the chat'); return; }
   row.scrollIntoView({ block:'center', behavior:'smooth' });
   row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
 }
@@ -1452,8 +1569,9 @@ async function boxDel(keys) {
   try { await sb.rpc('duochat_box_del', { p_box:boxId, p_ids:keys }); } catch {}
 }
 async function boxPutMsg(m) {
-  if (m.kind === 'image' && !m.img) return;
-  const p = wireMsg(m); if (m.kind === 'image') { p.kind = 'image'; p.img = m.img; }
+  if ((m.kind === 'image' || m.kind === 'audio') && !m.img) return;
+  const p = wireMsg(m);
+  if (m.kind === 'image' || m.kind === 'audio') { p.kind = m.kind; p.img = m.img; if (m.kind === 'audio') p.dur = m.dur || 0; }
   if (await boxPut('m-' + m.id, { t:'msg', p })) { m.boxed = true; saveHistory(); }
 }
 // After sending: if the partner is offline (or doesn't confirm within a few seconds), leave a mailbox copy
@@ -1485,6 +1603,8 @@ async function boxFetch() {
       else if (item?.t === 'ack' && item.p) onAck(item.p);
       else if (item?.t === 'del' && item.p) onDel(item.p);
       else if (item?.t === 'react' && item.p) onReact(item.p);
+      else if (item?.t === 'wall' && item.p) onWall(item.p);
+      else if (item?.t === 'us' && item.p) onUs(item.p);
     }
     if (done.length) await boxDel(done);
     // Leave a receipt in the mailbox too, so the sender's ticks turn ✓✓ even if they are already gone
@@ -1564,7 +1684,7 @@ function sheetItem(box, icon, label, fn, cls, sub) {
 function openMsgMenu(id) {
   const m = msgs.find(x => x.id === id); if (!m) return;
   openSheet(box => {
-    sheetTitle(box, m.deleted ? '🚫 Deleted message' : ((m.kind === 'image' ? '📷 ' : '') + (m.text || (m.kind === 'image' ? 'Photo' : ''))));
+    sheetTitle(box, mediaLabel(m));
     if (!m.deleted) {
       const rp = document.createElement('div'); rp.className = 'rpick';
       REACTS.forEach(e => { const b = document.createElement('button'); b.textContent = e; if (m.rMe === e) b.classList.add('on');
@@ -1572,10 +1692,10 @@ function openMsgMenu(id) {
       box.append(rp);
       sheetItem(box, '↩', 'Reply', () => startReply(m.id));
       if (m.text) sheetItem(box, '📋', 'Copy text', () => copyText(m.text));
-      if (m.mine) sheetItem(box, '✏️', m.kind === 'image' ? 'Edit caption' : 'Edit', () => startEdit(m.id));
+      if (m.mine && (!m.kind || m.kind === 'image')) sheetItem(box, '✏️', m.kind === 'image' ? 'Edit caption' : 'Edit', () => startEdit(m.id));
     }
-    sheetItem(box, '🗑️', 'Delete for me', () => deleteForMe(m.id), 'red', 'Sirf aapke device se hatega');
-    if (m.mine && !m.deleted) sheetItem(box, '🚫', 'Delete for everyone', () => deleteForAll(m.id), 'red', 'Dono ki chat se hat jayega');
+    sheetItem(box, '🗑️', 'Delete for me', () => deleteForMe(m.id), 'red', 'Removes it from this device only');
+    if (m.mine && !m.deleted) sheetItem(box, '🚫', 'Delete for everyone', () => deleteForAll(m.id), 'red', 'Removes it for both of you');
   });
 }
 async function copyText(text) {
@@ -1586,15 +1706,16 @@ async function copyText(text) {
 function openMainMenu() {
   if (!S) return;
   openSheet(box => {
-    sheetTitle(box, isAdmin() ? '👑 Admin' : 'Menu');
+    sheetTitle(box, isAdmin() ? '👑 You are the admin' : 'Menu');
+    sheetItem(box, '💞', 'Our space', openUs, '', 'Days together, countdown and our song');
+    sheetItem(box, '🖼️', 'Chat wallpaper', openWallPicker, '', 'For you or for both of you');
     if (isAdmin()) {
-      sheetItem(box, '🖼️', 'Chat wallpaper', openWallPicker, '', 'Dono ki chat screen pe lagega');
-      sheetItem(box, '🔔', 'Phone alerts', openPhoneSetup, '', 'App band ho tab bhi message ka alert');
-      sheetItem(box, '🔗', 'Invite link copy karo', copyInvite);
+      sheetItem(box, '🔔', 'Phone alerts', openPhoneSetup, '', 'Get alerts even when the app is closed');
+      sheetItem(box, '🔗', 'Copy invite link', copyInvite);
     }
-    sheetItem(box, '✏️', 'Partner ka naam badlo', renamePeer);
+    sheetItem(box, '✏️', 'Rename partner', renamePeer);
     sheetItem(box, '⚙️', 'Settings', () => showSetup(S, true));
-    sheetItem(box, '🧹', isAdmin() ? 'Clear chat for both' : 'Clear chat (sirf is device pe)', clearChat, 'red');
+    sheetItem(box, '🧹', isAdmin() ? 'Clear chat for both' : 'Clear chat on this device', clearChat, 'red');
   });
 }
 $('btn-menu').onclick = openMainMenu;
@@ -1620,20 +1741,20 @@ function onReact(p) {
 const deadIds = new Set();        // deleted before they even arrived
 function keepScroll(fn) { const st = listEl.scrollTop; fn(); listEl.scrollTop = st; }
 function deleteForMe(id) {
-  if (!confirm('Yeh message sirf aapke device se hatana hai?')) return;
+  if (!confirm('Delete this message from this device only?')) return;
   if (editingId === id) cancelEdit(); if (replyTo && replyTo.id === id) cancelReply();
   msgs = msgs.filter(x => x.id !== id); saveHistory(); keepScroll(renderAll);
 }
 function wipe(m) { m.deleted = true; m.text = ''; delete m.img; delete m.reply; m.rMe = ''; m.rPeer = ''; }
 function deleteForAll(id) {
   const m = msgs.find(x => x.id === id && x.mine); if (!m || m.deleted) return;
-  if (!confirm('Sabke liye delete karna hai?\nPartner ki chat se bhi hat jayega.')) return;
+  if (!confirm('Delete for everyone?\nIt will be removed from your partner’s chat too.')) return;
   if (editingId === id) cancelEdit(); if (replyTo && replyTo.id === id) cancelReply();
   wipe(m); m.delAck = 0;
   if (m.boxed) { m.boxed = false; boxDel(['m-' + id]); }
   if (m.editBoxed) { m.editBoxed = false; boxDel(['e-' + id]); }
   saveHistory(); refreshNode(m); sendDel(m);
-  toast(peer.online ? 'Dono ke liye delete ho gaya 🚫' : 'Delete ho gaya 🚫\nPartner ki chat se bhi hat jayega jab wo online aayenge.', 3500);
+  toast(peer.online ? 'Deleted for everyone 🚫' : 'Deleted 🚫\nIt will disappear from your partner’s chat when they come online.', 3500);
 }
 function sendDel(m) {
   bcast('del', { id:m.id });
@@ -1658,7 +1779,10 @@ function onDelAck(p) {
   saveHistory();
 }
 
-/* ---------- Chat wallpaper (admin picks it, it shows on both screens) ---------- */
+/* ---------- Chat wallpaper: either person can set it, just for themselves or for both ----------
+   Shared wallpaper: duochat.wall.<room> = {v, id, img}  (newest v wins on both sides)
+   Personal override: duochat.wallme.<room> = {id, img}  (only this device)
+   Brightness: duochat.wallbright.<room> = 20…150 (%), only this device */
 const WALLS = {
   def:    { n:'Default', css:'' },
   aurora: { n:'Aurora',  css:'linear-gradient(160deg,#2b1b63 0%,#0d0f17 55%,#0d3446 100%)' },
@@ -1669,49 +1793,111 @@ const WALLS = {
   hearts: { n:'Hearts',  css:'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2760%27 height=%2760%27%3E%3Cpath d=%27M30 42s-11-7-11-14a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 7-11 14-11 14z%27 fill=%27%23ff6b9a%27 fill-opacity=%27.13%27/%3E%3C/svg%3E"), linear-gradient(170deg,#2a1230,#0d0f17)' },
   stars:  { n:'Stars',   css:'radial-gradient(#ffffff26 1px, transparent 1.5px) 0 0/34px 34px, radial-gradient(#ffffff14 1px, transparent 1.5px) 17px 17px/34px 34px, linear-gradient(180deg,#0b1030,#0d0f17)' },
 };
+const WALL_DEFAULT_CSS = 'radial-gradient(#ffffff0a 1px, transparent 1px) 0 0/22px 22px, #0d0f17';
 const wallKey = () => 'duochat.wall.' + (S ? S.room : '');
-function loadWall() { try { return JSON.parse(localStorage.getItem(wallKey())) || {}; } catch { return {}; } }
+const wallMeKey = () => 'duochat.wallme.' + (S ? S.room : '');
+const wallBrightKey = () => 'duochat.wallbright.' + (S ? S.room : '');
+const readJson = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch { return null; } };
+function loadWall() { return readJson(wallKey()) || {}; }
+function loadWallMe() { return readJson(wallMeKey()); }
+function currentWall() { return loadWallMe() || loadWall(); }
+function validWall(w) { return w && ((w.id in WALLS) || (w.id === 'photo' && typeof w.img === 'string' && w.img.length <= 80000 && IMG_RE.test(w.img))); }
 function wallCss(w) {
-  if (w.id === 'photo' && typeof w.img === 'string' && IMG_RE.test(w.img)) return 'linear-gradient(#0d0f17a6,#0d0f17a6), url("' + w.img + '") center/cover no-repeat';
-  return (WALLS[w.id] || WALLS.def).css;
+  if (w.id === 'photo' && validWall(w)) return 'url("' + w.img + '") center/cover no-repeat, #0d0f17';
+  return (WALLS[w.id] || WALLS.def).css || WALL_DEFAULT_CSS;
 }
-function applyWall() { listEl.style.background = S ? wallCss(loadWall()) : ''; }
-async function setWall(id, img) {
-  if (!isAdmin()) return;
-  const v = Date.now(), w = { v, id, img: img || '' };
-  try { localStorage.setItem(wallKey(), JSON.stringify(w)); } catch { toast('Photo bahut badi hai, koi aur try karo'); return; }
+function wallBrightness(w) {
+  const v = Number(localStorage.getItem(wallBrightKey()));
+  return v >= 20 && v <= 150 ? v : ((w || currentWall()).id === 'photo' ? 55 : 100);
+}
+function applyWall() {
+  const el = $('wall'); if (!el) return;
+  if (!S) { el.style.background = WALL_DEFAULT_CSS; el.style.filter = ''; return; }
+  const w = currentWall();
+  el.style.background = wallCss(w);
+  el.style.filter = 'brightness(' + (wallBrightness(w) / 100) + ')';
+}
+function sendWall(w) {
+  bcast('wall', w);
+  if (!peer.online) boxPut('w-latest', { t:'wall', p:w });
+}
+function setWall(id, img, scope) {
+  if (!S) return false;
+  localStorage.removeItem(wallBrightKey());            // new picture → default brightness
+  if (scope === 'me') {
+    try { localStorage.setItem(wallMeKey(), JSON.stringify({ id, img: img || '' })); } catch { toast('This photo is too large. Try another one.'); return false; }
+    applyWall(); toast('🖼️ Wallpaper set for you'); return true;
+  }
+  const w = { v: nowMs(), id, img: img || '' };
+  try { localStorage.setItem(wallKey(), JSON.stringify(w)); } catch { toast('This photo is too large. Try another one.'); return false; }
+  localStorage.removeItem(wallMeKey());
+  applyWall(); sendWall(w);
+  toast(peer.online ? '🖼️ Wallpaper set for both of you' : '🖼️ Wallpaper set for both of you\nYour partner will see it when they’re back online.', 3500);
+  return true;
+}
+function onWall(p) {
+  if (!p || typeof p.v !== 'number') return;
+  const w = { v:p.v, id:String(p.id || 'def'), img: typeof p.img === 'string' ? p.img : '' };
+  if (!validWall(w)) return;
+  if (w.v <= (loadWall().v || 0)) return;
+  if (w.id !== 'photo') w.img = '';
+  try { localStorage.setItem(wallKey(), JSON.stringify(w)); } catch { return; }
+  localStorage.removeItem(wallBrightKey());
   applyWall();
-  const signed = await signCmd({ t:'wall', room:S.room, v, data:{ id, img: img || '' } });
-  try { localStorage.setItem('duochat.admincmd.wall.' + S.room, JSON.stringify(signed)); } catch {}
-  await bcast('admin', signed);
-  toast(peer.online ? '🖼️ Wallpaper lag gaya — dono ki screen pe' : '🖼️ Wallpaper lag gaya\nPartner ki screen pe tab lagega jab wo online aayenge.', 3500);
+  toast(loadWallMe() ? '🖼️ ' + peerLabel() + ' changed the shared wallpaper (you’re using your own)' : '🖼️ ' + peerLabel() + ' changed the wallpaper', 3000);
 }
+let wallScope = 'both';
 const wallFile = document.createElement('input'); wallFile.type = 'file'; wallFile.accept = 'image/*'; wallFile.hidden = true; document.body.append(wallFile);
 wallFile.onchange = async () => {
   const f = wallFile.files[0]; wallFile.value = ''; if (!f) return;
-  toast('Wallpaper taiyaar ho raha hai…', 1500);
+  toast('Preparing wallpaper…', 1500);
   const d = await compressImage(f, 900, 56000);
-  if (!d || d.length > 60000) { toast('Yeh photo wallpaper nahi ban paayi. Koi aur try karo.'); return; }
-  setWall('photo', d);
+  if (!d || d.length > 60000) { toast('This photo couldn’t be used. Try another one.'); return; }
+  if (setWall('photo', d, wallScope)) openWallPicker();
 };
 function openWallPicker() {
-  if (!isAdmin()) return;
-  const cur = loadWall().id || 'def';
+  if (!S) return;
+  wallScope = loadWallMe() ? 'me' : 'both';
   openSheet(box => {
-    sheetTitle(box, '🖼️ Chat wallpaper — aapki aur partner dono ki screen pe lagega');
+    const head = document.createElement('div'); head.className = 'sheet-head'; head.textContent = 'Chat wallpaper'; box.append(head);
+    // Who sees it
+    const seg = document.createElement('div'); seg.className = 'seg';
+    const segBtns = [['both', 'Both of us'], ['me', 'Just me']].map(([k, label]) => {
+      const b = document.createElement('button'); b.textContent = label; b.className = wallScope === k ? 'on' : '';
+      b.onclick = () => { wallScope = k; segBtns.forEach(x => x.classList.toggle('on', x === b)); hint.textContent = scopeHint(); };
+      seg.append(b); return b;
+    });
+    const hint = document.createElement('div'); hint.className = 'sheet-hint';
+    const scopeHint = () => wallScope === 'both' ? 'Changes the wallpaper on both screens.' : 'Only changes it on this device.';
+    hint.textContent = scopeHint();
+    box.append(seg, hint);
+    // Choices
     const g = document.createElement('div'); g.className = 'wp-grid';
-    const ph = document.createElement('div'); ph.className = 'wp photo' + (cur === 'photo' ? ' on' : ''); ph.textContent = '📷';
-    const pl = document.createElement('span'); pl.textContent = 'Apni photo'; ph.append(pl);
-    ph.onclick = () => { closeSheet(); wallFile.click(); };
-    g.append(ph);
+    const tiles = [];
+    const mark = () => { const cur = currentWall().id || 'def'; tiles.forEach(([id, el]) => el.classList.toggle('on', id === cur)); };
+    const ph = document.createElement('div'); ph.className = 'wp photo'; ph.textContent = '📷';
+    const pl = document.createElement('span'); pl.textContent = 'My photo'; ph.append(pl);
+    ph.onclick = () => wallFile.click();
+    g.append(ph); tiles.push(['photo', ph]);
     for (const [id, w] of Object.entries(WALLS)) {
-      const d = document.createElement('div'); d.className = 'wp' + (cur === id ? ' on' : '');
-      d.style.background = w.css || 'radial-gradient(#ffffff14 1px, transparent 1px) 0 0/12px 12px, #0d0f17';
+      const d = document.createElement('div'); d.className = 'wp';
+      d.style.background = w.css || WALL_DEFAULT_CSS;
       const l = document.createElement('span'); l.textContent = w.n; d.append(l);
-      d.onclick = () => { closeSheet(); setWall(id, ''); };
-      g.append(d);
+      d.onclick = () => { if (setWall(id, '', wallScope)) { mark(); syncSlider(); } };
+      g.append(d); tiles.push([id, d]);
     }
-    box.append(g);
+    box.append(g); mark();
+    // Brightness (this device)
+    const br = document.createElement('div'); br.className = 'bright';
+    const lab = document.createElement('div'); lab.className = 'bright-top';
+    const t1 = document.createElement('span'); t1.textContent = '☀️ Brightness';
+    const val = document.createElement('span'); val.className = 'bright-val';
+    lab.append(t1, val);
+    const range = document.createElement('input'); range.type = 'range'; range.min = 20; range.max = 150; range.step = 5;
+    const syncSlider = () => { range.value = wallBrightness(); val.textContent = range.value + '%'; };
+    range.oninput = () => { localStorage.setItem(wallBrightKey(), range.value); val.textContent = range.value + '%'; applyWall(); };
+    const bh = document.createElement('div'); bh.className = 'sheet-hint'; bh.textContent = 'Only on this device. Drag left to darken, right to brighten.';
+    br.append(lab, range, bh); box.append(br); syncSlider();
   });
 }
 
@@ -1734,13 +1920,13 @@ async function openCamera() {
   try { await startCam(); }
   catch (e) {
     closeCam();
-    if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) toast('📷 Camera ki permission chahiye.\nBrowser/app mein camera “Allow” karo, phir dobara try karo.', 5000);
+    if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) toast('📷 Camera access is needed.\nAllow the camera for this app/site, then try again.', 5000);
     else nativeCamPicker();
   }
 }
 $('camera').onclick = openCamera;
 $('cam-close').onclick = closeCam;
-$('cam-flip').onclick = async () => { camFacing = camFacing === 'user' ? 'environment' : 'user'; try { await startCam(); } catch { toast('Doosra camera nahi khula'); } };
+$('cam-flip').onclick = async () => { camFacing = camFacing === 'user' ? 'environment' : 'user'; try { await startCam(); } catch { toast('Couldn’t switch camera'); } };
 $('cam-shot').onclick = () => {
   const v = $('cam-video'); if (!v.videoWidth) return;
   const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
@@ -1750,6 +1936,283 @@ $('cam-shot').onclick = () => {
 };
 $('file-cam').onchange = () => { const f = $('file-cam').files[0]; if (f) openPreview(f); };
 
+
+/* ---------- Haptics: a light buzz on the phone (Android app: Haptics plugin; browsers: vibrate) ---------- */
+function buzz(pattern) {
+  const H = window.Capacitor?.Plugins?.Haptics;
+  const steps = Array.isArray(pattern) ? pattern : [pattern];
+  if (H) {
+    let t = 0;
+    steps.forEach((ms, i) => { if (i % 2 === 0) setTimeout(() => { try { H.vibrate({ duration: ms }); } catch {} }, t); t += ms; });
+    return;
+  }
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch {}
+}
+
+/* ---------- Screen effects: hearts for love messages, confetti for celebrations ---------- */
+const LOVE_RE = /(\bi\s*(too\s+)?(love|luv)\s*(you|u)\b|\b(love|luv)\s*(you|u)\b|\bily\b|\bmiss(ing)?\s*(you|u)\b|❤|♥|💕|💖|💗|💓|💞|💘|💝|😍|🥰|😘|💋|🫶)/i;
+const PARTY_RE = /(happy\s*birthday|\bhbd\b|congrat|🎉|🎂|🥳)/i;
+function effectFor(text) { if (!text) return ''; if (PARTY_RE.test(text)) return 'party'; if (LOVE_RE.test(text)) return 'love'; return ''; }
+function playEffect(kind) {
+  if (!kind || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const layer = document.createElement('div'); layer.className = 'fx';
+  if (kind === 'love') {
+    const set = ['❤️', '💖', '💕', '💗', '💘', '😍'];
+    for (let i = 0; i < 26; i++) {
+      const h = document.createElement('span'); h.className = 'fx-heart'; h.textContent = set[i % set.length];
+      h.style.left = (Math.random() * 96) + '%'; h.style.fontSize = (18 + Math.random() * 26) + 'px';
+      h.style.animationDuration = (2.4 + Math.random() * 1.6) + 's'; h.style.animationDelay = (Math.random() * 0.9) + 's';
+      h.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px');
+      layer.append(h);
+    }
+  } else {
+    const cols = ['#7c6cff', '#c06cf0', '#ffb86b', '#7dd3fc', '#ff6b9a', '#6ee7b7'];
+    for (let i = 0; i < 70; i++) {
+      const c = document.createElement('span'); c.className = 'fx-conf';
+      c.style.left = (Math.random() * 100) + '%'; c.style.background = cols[i % cols.length];
+      c.style.animationDuration = (2 + Math.random() * 1.5) + 's'; c.style.animationDelay = (Math.random() * 0.6) + 's';
+      c.style.setProperty('--rot', (Math.random() * 720 - 360) + 'deg');
+      layer.append(c);
+    }
+  }
+  document.body.append(layer); setTimeout(() => layer.remove(), 4800);
+}
+// A message just arrived (live, on screen): play its effect and buzz lightly
+function celebrateIncoming(m) {
+  if (document.hidden || nowMs() - m.ts > 10 * 60e3) return;
+  if (m.kind === 'nudge') { showThinking(peerLabel(m.name)); return; }
+  const fx = effectFor(m.text); if (!fx) return;
+  playEffect(fx); buzz([40, 70, 40]);
+}
+
+/* ---------- "Thinking of you": one tap sends a heartbeat to the other screen ---------- */
+let lastNudge = 0;
+function sendNudge() {
+  if (!S) return;
+  if (Date.now() - lastNudge < 3000) return;
+  lastNudge = Date.now();
+  const m = { id: randHex(10), from: myId, name: S.name, text: '', ts: nowMs(), mine:true, status:'pending', kind:'nudge' };
+  addMessage(m); deliver(m); pingPartner();
+  const b = $('btn-heart'); b.classList.remove('beat'); void b.offsetWidth; b.classList.add('beat');
+  buzz(20);
+  toast('💗 Sent — ' + peerLabel() + ' will know you’re thinking of them', 2200);
+}
+function showThinking(name) {
+  const o = document.createElement('div'); o.className = 'toy';
+  const h = document.createElement('div'); h.className = 'toy-heart'; h.textContent = '💗';
+  const t = document.createElement('div'); t.className = 'toy-text'; t.textContent = name + ' is thinking of you';
+  o.append(h, t); document.body.append(o);
+  o.onclick = () => o.remove();
+  buzz([70, 110, 70, 400, 70, 110, 70]);
+  setTimeout(() => o.classList.add('out'), 2600); setTimeout(() => o.remove(), 3200);
+}
+$('btn-heart').onclick = sendNudge;
+
+/* ---------- Short labels for any kind of message (quotes, menus, notifications) ---------- */
+const fmtDur = sec => { sec = Math.max(0, Math.round(sec || 0)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
+function mediaLabel(m) {
+  if (!m) return '';
+  if (m.deleted) return '🚫 Deleted message';
+  if (m.kind === 'nudge') return '💗 Thinking of you';
+  if (m.kind === 'audio') return '🎤 Voice message (' + fmtDur(m.dur) + ')';
+  if (m.kind === 'image') return '📷 ' + (m.text || 'Photo');
+  return m.text || '';
+}
+
+/* ---------- Voice notes ---------- */
+const AUD_RE = /^data:audio\/(webm|ogg|mp4|mpeg|aac|x-m4a)(;codecs=[A-Za-z0-9.,]+)?;base64,[A-Za-z0-9+/=]+$/;
+const AUD_MAX = 650000;           // ~2 minutes at 24 kbps
+const REC_LIMIT = 120;            // seconds
+let rec = null, recStream = null, recChunks = [], recStart = 0, recTimer = null, recSend = false;
+function setRecUI(on) {
+  $('rec').hidden = !on; document.querySelector('footer .composer').hidden = on; $('send').hidden = on;
+}
+async function startRecording() {
+  if (rec) return;
+  if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia) { toast('Voice messages aren’t supported on this device.'); return; }
+  try { recStream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:true, noiseSuppression:true } }); }
+  catch (e) { toast(e && e.name === 'NotAllowedError' ? '🎤 Microphone access is needed.\nAllow the microphone for this app/site, then try again.' : 'Couldn’t start the microphone.', 5000); return; }
+  const type = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+  try { rec = new MediaRecorder(recStream, type ? { mimeType:type, audioBitsPerSecond:24000 } : { audioBitsPerSecond:24000 }); }
+  catch { rec = new MediaRecorder(recStream); }
+  recChunks = []; recSend = false;
+  rec.ondataavailable = e => { if (e.data && e.data.size) recChunks.push(e.data); };
+  rec.onstop = finishRecording;
+  rec.start(250); recStart = Date.now();
+  setRecUI(true); $('rec-time').textContent = '0:00';
+  recTimer = setInterval(() => {
+    const sec = (Date.now() - recStart) / 1000;
+    $('rec-time').textContent = fmtDur(sec);
+    if (sec >= REC_LIMIT) stopRecording(true);
+  }, 250);
+  buzz(15);
+}
+function stopRecording(send) {
+  if (!rec) return;
+  recSend = !!send; clearInterval(recTimer);
+  try { rec.state !== 'inactive' ? rec.stop() : finishRecording(); } catch { finishRecording(); }
+}
+async function finishRecording() {
+  const dur = (Date.now() - recStart) / 1000, send = recSend, type = (rec && rec.mimeType) || 'audio/webm';
+  if (recStream) recStream.getTracks().forEach(t => t.stop());
+  rec = null; recStream = null; setRecUI(false);
+  if (!send) return;
+  if (dur < 1) { toast('Hold on a little longer to record a voice message.'); return; }
+  const blob = new Blob(recChunks, { type }); recChunks = [];
+  const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result)); fr.onerror = () => r(''); fr.readAsDataURL(blob); });
+  const clean = data.replace(/^data:audio\/([a-z0-9-]+)(;codecs=[^;,]+)?[^,]*?;base64,/i, (_, sub, codec) => 'data:audio/' + sub.toLowerCase() + (codec || '') + ';base64,');
+  if (!AUD_RE.test(clean)) { toast('Couldn’t record that. Please try again.'); return; }
+  if (clean.length > AUD_MAX) { toast('That recording is too long.'); return; }
+  const m = { id: randHex(10), from: myId, name: S.name, text: '', ts: nowMs(), mine:true, status:'pending', kind:'audio', img: clean, dur: Math.round(dur), ...takeReply() };
+  addMessage(m); deliver(m); pingPartner();
+}
+$('rec-cancel').onclick = () => stopRecording(false);
+$('rec-send').onclick = () => stopRecording(true);
+// One shared player for voice messages
+let voiceEl = null, voiceId = '';
+function voicePlayer(m) {
+  const w = document.createElement('div'); w.className = 'voice';
+  const b = document.createElement('button'); b.className = 'vbtn'; b.setAttribute('aria-label', 'Play voice message');
+  const bar = document.createElement('div'); bar.className = 'vbar'; const fill = document.createElement('i'); bar.append(fill);
+  const tm = document.createElement('span'); tm.className = 'vtime'; tm.textContent = fmtDur(m.dur);
+  w.append(b, bar, tm);
+  const paint = playing => { b.textContent = playing ? '❚❚' : '▶'; w.classList.toggle('playing', playing); };
+  paint(voiceId === m.id && voiceEl && !voiceEl.paused);
+  b.onclick = ev => {
+    ev.stopPropagation();
+    if (voiceEl && voiceId === m.id && !voiceEl.paused) { voiceEl.pause(); return; }
+    if (voiceEl) { voiceEl.pause(); }
+    voiceEl = new Audio(m.img); voiceId = m.id;
+    const dur = () => (isFinite(voiceEl.duration) && voiceEl.duration > 0 ? voiceEl.duration : (m.dur || 1));
+    voiceEl.ontimeupdate = () => { fill.style.width = Math.min(100, voiceEl.currentTime / dur() * 100) + '%'; tm.textContent = fmtDur(voiceEl.currentTime); };
+    voiceEl.onpause = () => paint(false);
+    voiceEl.onplay = () => paint(true);
+    voiceEl.onended = () => { paint(false); fill.style.width = '0%'; tm.textContent = fmtDur(m.dur); };
+    voiceEl.play().catch(() => toast('This voice message can’t be played on this device.'));
+  };
+  bar.onclick = ev => { ev.stopPropagation(); if (voiceEl && voiceId === m.id) { const r = bar.getBoundingClientRect(); const d = isFinite(voiceEl.duration) ? voiceEl.duration : (m.dur || 0); voiceEl.currentTime = Math.max(0, (ev.clientX - r.left) / r.width) * d; } };
+  return w;
+}
+
+/* ---------- Songs: YouTube / Spotify links play right inside the chat ---------- */
+function parseSong(text) {
+  if (!text) return null;
+  let m = text.match(/https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^\s]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  if (m) return { kind:'yt', id:m[1], url: 'https://www.youtube.com/watch?v=' + m[1] };
+  m = text.match(/https?:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode|show)\/([A-Za-z0-9]{10,40})/);
+  if (m) return { kind:'sp', type:m[1], id:m[2], url: 'https://open.spotify.com/' + m[1] + '/' + m[2] };
+  return null;
+}
+function songCard(song, autoplay) {
+  const c = document.createElement('div'); c.className = 'song ' + song.kind;
+  const frame = () => {
+    const f = document.createElement('iframe');
+    f.allow = 'autoplay; encrypted-media; clipboard-write; picture-in-picture; fullscreen';
+    f.referrerPolicy = 'strict-origin-when-cross-origin'; f.loading = 'lazy';
+    if (song.kind === 'yt') { f.src = 'https://www.youtube-nocookie.com/embed/' + song.id + '?autoplay=1&playsinline=1&rel=0'; f.className = 'song-yt'; }
+    else { f.src = 'https://open.spotify.com/embed/' + song.type + '/' + song.id; f.className = 'song-sp' + (song.type === 'track' || song.type === 'episode' ? '' : ' tall'); }
+    c.replaceChildren(f);
+    const open = document.createElement('a'); open.href = song.url; open.target = '_blank'; open.rel = 'noopener noreferrer';
+    open.className = 'song-open'; open.textContent = song.kind === 'yt' ? 'Open in YouTube ↗' : 'Open in Spotify ↗';
+    c.append(open);
+  };
+  if (autoplay) { frame(); return c; }
+  if (song.kind === 'yt') {
+    const im = document.createElement('img'); im.src = 'https://i.ytimg.com/vi/' + song.id + '/hqdefault.jpg'; im.alt = ''; im.loading = 'lazy';
+    const play = document.createElement('span'); play.className = 'song-play'; play.textContent = '▶';
+    c.append(im, play);
+  } else {
+    const ic = document.createElement('span'); ic.className = 'song-ic'; ic.textContent = '🎵';
+    const tx = document.createElement('span'); tx.className = 'song-tx'; tx.textContent = 'Play on Spotify';
+    c.append(ic, tx);
+  }
+  c.onclick = ev => { ev.stopPropagation(); frame(); };
+  return c;
+}
+
+/* ---------- Our space: days together, countdown to the next meeting, our song (shared, either can edit) ---------- */
+const usKey = () => 'duochat.us.' + (S ? S.room : '');
+function loadUs() { return readJson(usKey()) || {}; }
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const dayNum = d => { const [y, mo, da] = d.split('-').map(Number); return Math.round(Date.UTC(y, mo - 1, da) / 864e5); };
+const todayNum = () => { const n = new Date(nowMs()); return Math.round(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) / 864e5); };
+function usStats(u) {
+  const out = {};
+  if (DATE_RE.test(u.since || '')) { const d = todayNum() - dayNum(u.since); if (d >= 0) out.together = d; }
+  if (DATE_RE.test(u.meet || '')) { const d = dayNum(u.meet) - todayNum(); if (d >= 0) out.meet = d; }
+  return out;
+}
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+function renderUs() {
+  const el = $('us-strip'); if (!el) return;
+  if (!S) { el.hidden = true; return; }
+  const u = loadUs(), st = usStats(u), parts = [];
+  if (st.together !== undefined) parts.push(['❤️', st.together === 0 ? 'Day one' : plural(st.together, 'day') + ' together']);
+  if (st.meet !== undefined) parts.push(['⏳', st.meet === 0 ? 'We meet today! 🎉' : st.meet === 1 ? 'We meet tomorrow' : plural(st.meet, 'day') + ' to go']);
+  if (parseSong(u.song || '')) parts.push(['🎵', 'Our song']);
+  el.replaceChildren();
+  parts.forEach(([ic, tx], i) => {
+    const c = document.createElement('span'); c.className = 'us-chip';
+    const a = document.createElement('b'); a.textContent = ic; const b = document.createElement('span'); b.textContent = tx;
+    c.append(a, b); el.append(c);
+    if (ic === '🎵') c.onclick = ev => { ev.stopPropagation(); openUs(true); };
+  });
+  el.hidden = !parts.length;
+}
+$('us-strip').onclick = () => openUs();
+setInterval(renderUs, 60e3);
+function saveUs(u) {
+  u.v = nowMs();
+  localStorage.setItem(usKey(), JSON.stringify(u));
+  renderUs();
+  bcast('us', u);
+  if (!peer.online) boxPut('u-latest', { t:'us', p:u });
+}
+function onUs(p) {
+  if (!p || typeof p.v !== 'number' || p.v <= (loadUs().v || 0)) return;
+  const u = { v:p.v,
+    since: DATE_RE.test(p.since || '') ? p.since : '',
+    meet: DATE_RE.test(p.meet || '') ? p.meet : '',
+    song: typeof p.song === 'string' && parseSong(p.song) ? p.song.slice(0, 300) : '' };
+  localStorage.setItem(usKey(), JSON.stringify(u));
+  renderUs();
+  toast('💞 ' + peerLabel() + ' updated Our space', 2500);
+}
+function openUs(playSong) {
+  if (!S) return;
+  const u = loadUs(), st = usStats(u), song = parseSong(u.song || '');
+  openSheet(box => {
+    const head = document.createElement('div'); head.className = 'sheet-head'; head.textContent = '💞 Our space'; box.append(head);
+    const stats = document.createElement('div'); stats.className = 'us-stats';
+    const card = (big, small) => { const c = document.createElement('div'); c.className = 'us-card';
+      const b = document.createElement('b'); b.textContent = big; const s2 = document.createElement('span'); s2.textContent = small; c.append(b, s2); stats.append(c); };
+    card(st.together !== undefined ? String(st.together) : '–', st.together !== undefined ? 'days together' : 'Set the day it all began');
+    card(st.meet !== undefined ? (st.meet === 0 ? '🎉' : String(st.meet)) : '–', st.meet !== undefined ? (st.meet === 0 ? 'We meet today!' : 'days until we meet') : 'Set your next meeting');
+    box.append(stats);
+    if (song) {
+      const sl = document.createElement('div'); sl.className = 'field-label'; sl.textContent = '🎵 Our song'; box.append(sl);
+      box.append(songCard(song, !!playSong));
+    }
+    const field = (label, type, val, ph) => {
+      const l = document.createElement('label'); l.className = 'field-label'; l.textContent = label;
+      const i = document.createElement('input'); i.type = type; i.value = val || ''; i.className = 'us-input'; if (ph) i.placeholder = ph;
+      box.append(l, i); return i;
+    };
+    const fSince = field('Together since', 'date', u.since);
+    const fMeet = field('Next time we meet', 'date', u.meet);
+    const fSong = field('Our song (YouTube or Spotify link)', 'url', u.song, 'https://youtu.be/…');
+    const hint = document.createElement('div'); hint.className = 'sheet-hint'; hint.textContent = 'Shared with ' + peerLabel() + '. Either of you can change it.'; box.append(hint);
+    const save = document.createElement('button'); save.className = 'btn primary'; save.textContent = 'Save';
+    save.onclick = () => {
+      const songV = fSong.value.trim();
+      if (songV && !parseSong(songV)) { toast('Please paste a YouTube or Spotify song link.'); return; }
+      saveUs({ since: fSince.value, meet: fMeet.value, song: songV });
+      closeSheet(); toast('💞 Saved for both of you', 2000);
+    };
+    box.append(save);
+  });
+}
+
 function sendCurrent() {
   const input = $('input');
   const text = input.value.replace(/\s+$/, '').replace(/^\s*\n/, '');
@@ -1758,6 +2221,7 @@ function sendCurrent() {
   const m = { id: randHex(10), from: myId, name: S.name, text: text.slice(0, MAX_TEXT), ts: nowMs(), mine:true, status:'pending', ...takeReply() };
   addMessage(m);
   input.value = ''; autosize(); stopTyping();
+  const fx = effectFor(m.text); if (fx) { playEffect(fx); buzz(20); }
   deliver(m);
   pingPartner();
   input.focus();
@@ -1771,7 +2235,7 @@ const inputEl = $('input');
 function autosize() {
   inputEl.style.height = 'auto';
   inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + 'px';
-  $('send').disabled = !inputEl.value.trim();
+  $('send').classList.toggle('mic', !inputEl.value.trim() && !editingId);
 }
 inputEl.addEventListener('input', () => {
   autosize();
@@ -1788,7 +2252,7 @@ inputEl.addEventListener('keydown', e => {
 inputEl.addEventListener('blur', () => setTimeout(stopTyping, 300));
 inputEl.addEventListener('focus', () => setTimeout(scrollToBottom, 250));
 $('send').addEventListener('mousedown', e => e.preventDefault()); // keep keyboard open
-$('send').addEventListener('click', sendCurrent);
+$('send').addEventListener('click', () => { if ($('send').classList.contains('mic')) startRecording(); else sendCurrent(); });
 
 /* =====================================================================
    Notifications: browser Notification API + Web Audio chime + ntfy.sh
@@ -1931,24 +2395,24 @@ $('ns-x').onclick = () => { $('nsetup').hidden = true; updateHelper(); };
 $('ns-copy').onclick = async () => { try { await navigator.clipboard.writeText(S.myTopic); toast('Topic copied ✅'); } catch { toast(S.myTopic); } };
 $('ns-test').onclick = async () => {
   unlockAudio();
-  const ok = await postNtfy(S.myTopic, 'UsTalks ✅', 'Test alert — phone alerts kaam kar rahe hain!', IN_APP ? 'duochat://open' : '');
-  if (!ok) { toast('Test nahi bhej paaye — internet check karo.'); return; }
-  toast('Test bheja ✅ — 10 second mein phone check karo', 3500);
+  const ok = await postNtfy(S.myTopic, 'UsTalks ✅', 'Test alert — phone alerts are working!', IN_APP ? 'duochat://open' : '');
+  if (!ok) { toast('Couldn’t send the test. Please try again in a moment.'); return; }
+  toast('Test sent ✅ — check your phone', 3500);
   $('ns-ask').hidden = false; $('ns-tips').hidden = true;
 };
 $('ns-yes').onclick = () => {
   localStorage.setItem('duochat.ntfyok', '1');
   $('nsetup').hidden = true; updateHelper();
-  toast('Badhiya! 🎉 Ab partner ke message ka alert phone pe aayega.', 4000);
+  toast('All set 🎉 You’ll get an alert when your partner messages you.', 4000);
 };
 $('ns-no').onclick = () => {
   const t = $('ns-tips'); t.hidden = false;
   t.replaceChildren();
-  ['Yeh check karo:',
-   '• ntfy app khol ke dekho: “' + S.myTopic + '” list mein hai? Nahi hai toh step 2 dobara karo (ya + dabake topic daalo).',
+  ['Please check:',
+   '• Open ntfy: is “' + S.myTopic + '” in the list? If not, repeat step 2 (or tap + and enter the topic).',
    '• Phone Settings → Apps → ntfy → Notifications: ON.',
    '• Phone Settings → Apps → ntfy → Battery: “Unrestricted / No restrictions”.',
-   '• Phir “Test alert bhejo” dobara dabao.'].forEach(line => { const d = document.createElement('div'); d.textContent = line; t.append(d); });
+   '• Then tap “Send test alert” again.'].forEach(line => { const d = document.createElement('div'); d.textContent = line; t.append(d); });
 };
 async function clearChat() {
   if (isAdmin()) {
@@ -1968,7 +2432,7 @@ async function copyInvite() {
   if (!isAdmin()) return;
   const pub = (await getAdminKeys()).pub;
   // Partner's name goes into the link, so they land straight in the chat (no form at all)
-  const pn = prompt('Partner ka naam (chat mein yahi dikhega):', peer.name || '');
+  const pn = prompt('Your partner’s name (shown in the chat):', peer.name || '');
   if (pn === null) return;
   const link = pageUrl() + '#invite=' + b64enc(JSON.stringify({ u:S.url, k:S.key, r:S.room, t:S.myTopic || '', a:{ x:pub.x, y:pub.y }, pn: pn.trim().slice(0, 30) }));
   try { await navigator.clipboard.writeText(link); toast('Invite link copied 📋\nSend it to your partner PRIVATELY. They just click it and they are in the chat.', 5000); }

@@ -36,7 +36,17 @@ Read this file before you change anything. It covers what the owner wants, how t
 18. **Rename the app to "UsTalks"** and refresh the UI (violet theme, new icon, composer pill, ⋮ menu). Internal names (`duochat.*` storage keys, channel `duochat:<room>`, mailbox salt, meta tag names, repo URL, APK `appId com.duochat.app`) were deliberately **kept**, so existing rooms, links and the installed APK keep working.
 19. **Camera:** take a photo right now and send it (📷 in the composer). Works on the partner's laptop webcam too.
 20. **Shared features go to both, admin-only stays admin-only.** Both: reply, edit own, **delete for me**, **delete for everyone (own messages only)**, emoji **reactions**, copy text, camera, gallery, rename partner, clear chat on own device. Admin only: chat wallpaper, phone alerts, invite link, save-chat toggle, clear chat for both, room changes.
-21. **Chat wallpaper (admin):** presets or the admin's own photo. It shows on **both** screens (sent as a signed admin command).
+21. **Chat wallpaper (admin):** presets or the admin's own photo. It shows on **both** screens (sent as a signed admin command). *Changed by 27.*
+
+22. **Whole app in English.** The owner said Hinglish "looks cheap". Every visible string (menus, toasts, setup sheet, confirms, prompts) is English. Replies to the owner in chat stay Hinglish.
+23. **Thinking of you:** a ❤️ in the header sends a heartbeat. The other screen shows a full-screen beating heart "<name> is thinking of you"; the chat gets a small centred card.
+24. **Screen effects:** "i love you", "i too love you", "love you", "miss you", hearts and love emojis → floating hearts on both screens. "Happy birthday", 🎉, 🎂 → confetti. Plus a light vibration on the phone.
+25. **Days together and countdown:** "Our space" (⋮ menu, or tap the strip under the header) holds *Together since*, *Next time we meet* and *Our song*. A thin strip under the header shows "N days together · N days to go · Our song". Shared, **either person can change it**.
+26. **Voice notes:** when the message box is empty, the send button is a 🎤. Tap to record (max 2 min), then 🗑️ discard or ➤ send. Works on the partner's laptop mic too.
+27. **Our song / song links:** a YouTube or Spotify link in a message shows a player card (tap to play inside the chat).
+28. **Wallpaper from both sides** with a choice of **Both of us** or **Just me**, plus a **brightness slider** (this device only).
+
+> Vibration: Android APK (Haptics plugin) and Android Chrome. Laptops and iPhone Safari don't vibrate; that is a platform limit. The owner asked for vibration on *their* phone; the partner is on a laptop, so in practice only the owner feels it.
 
 > Design change: the original spec said "no database tables". Requirement 15 can't be met without server storage, so one table was added. It holds only ciphertext, and each item is deleted once it's delivered.
 
@@ -81,8 +91,11 @@ Read this file before you change anything. It covers what the owner wants, how t
 - `duochat.settings.v1`: name, room, server, role, ntfy topics, smart-ping.
 - `duochat.cfg.<room>`: `{saveChat, v}`, the room config set by the admin.
 - `duochat.history.<room>`: messages. These go in **localStorage** when Save chat is ON, and in **sessionStorage** when it is OFF. `MAX_HISTORY` = 500.
-- `duochat.wall.<room>`: `{v, id, img}` current wallpaper (`id` = preset key or `photo`).
-- `duochat.adminkey.v1`, `duochat.lastv.*`, `duochat.admincmd.clear.*`, `duochat.admincmd.wall.*` (re-sent when the partner comes online), `duochat.peer.*` (last-seen), `duochat.dismiss.*` (helper bar).
+- `duochat.wall.<room>`: `{v, id, img}` the **shared** wallpaper (`id` = preset key or `photo`; newest `v` wins).
+- `duochat.wallme.<room>`: `{id, img}` this device's own wallpaper ("Just me"); overrides the shared one.
+- `duochat.wallbright.<room>`: brightness 20–150 (%), this device only.
+- `duochat.us.<room>`: `{v, since, meet, song}` Our space (dates `YYYY-MM-DD`; newest `v` wins).
+- `duochat.adminkey.v1`, `duochat.lastv.*`, `duochat.admincmd.clear.*`, `duochat.admincmd.wall.*` (old, no longer written or re-sent), `duochat.peer.*` (last-seen), `duochat.dismiss.*` (helper bar).
 
 ### Realtime channel (one per room)
 Broadcast uses `self:false, ack:true`. Events:
@@ -97,6 +110,10 @@ Broadcast uses `self:false, ack:true`. Events:
 | (msg/img fields) | optional `reply: {id, name, text≤150, img}`, the quoted message |
 | `del` / `dack` | `{id}`: delete-for-everyone of the sender's own message / its ack |
 | `react` | `{id, e, at}`: my reaction (one of `REACTS`, or `''` to remove) |
+| `wall` | `{v, id, img}`: shared wallpaper, from either side (unsigned; re-sent on presence join; mailbox `w-latest`) |
+| `us` | `{v, since, meet, song}`: Our space (re-sent on presence join; mailbox `u-latest`) |
+| (msg) `kind:'nudge'` | a "thinking of you" (empty text) |
+| (img) `kind:'audio', dur` | a voice note: same chunked path as photos, `img` = `data:audio/...;base64` (≤ 650k chars, checked by `AUD_RE`) |
 | `admin` | a signed admin command |
 | presence `sync` | meta `{name, visible, at, topic, role, apub}` |
 
@@ -121,15 +138,27 @@ Broadcast uses `self:false, ack:true`. Events:
 - **Delete for me:** removes the message locally only.
 - **Reactions:** `m.rMe` / `m.rPeer` (+ `…At`). Sent as `react`; mailbox `r-<id>` if the partner is offline. Not retried otherwise.
 
-### Wallpaper (admin)
-- ⋮ → Chat wallpaper → presets (`WALLS`) or "Apni photo" (compressed to ≤ 60k chars of data URL so one signed broadcast fits). `setWall` stores it, applies it to `#msgs`, and broadcasts a signed `wall` command, which `syncAdminState` re-sends whenever the partner comes online.
+### Wallpaper (both)
+- ⋮ → Chat wallpaper: segmented **Both of us / Just me**, presets (`WALLS`) or "My photo" (≤ 60k chars data URL), and a **Brightness** slider.
+- It is drawn on a separate `#wall` layer behind `#msgs` (so the brightness `filter` doesn't touch the messages).
+- *Both:* `setWall(id,img,'both')` stores `duochat.wall.<room>` with `v = nowMs()`, clears the own override, broadcasts `wall`, and puts `w-latest` in the mailbox if the partner is offline. `onWall` accepts only a newer `v` and validates the id/photo.
+- *Just me:* stored in `duochat.wallme.<room>`, never sent.
+- Old admin-signed `wall` commands are still understood (`onAdmin` → `onWall`) so an older APK can still set it.
+
+### Our space, Thinking of you, effects, voice, songs
+- `openUs()` sheet, `renderUs()` strip `#us-strip` (refreshed every minute), `saveUs()` → `us` broadcast + `u-latest` mailbox. Day maths uses calendar days in local time from the server clock.
+- `sendNudge()` → message `kind:'nudge'` (delivered and mailboxed like any message, 3 s cooldown). `celebrateIncoming()` → `showThinking()` full-screen heart + `buzz()`.
+- `effectFor(text)` (`LOVE_RE`, `PARTY_RE`) → `playEffect('love'|'party')`, on send and on live receive (not for old/mailbox messages older than 10 min). `buzz()` uses Capacitor Haptics in the APK, else `navigator.vibrate`.
+- Voice: `startRecording` / `stopRecording` / `finishRecording` with MediaRecorder (opus 24 kbps), `voicePlayer(m)` (one shared `Audio`). APK workflow adds RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, VIBRATE and `@capacitor/haptics`.
+- Songs: `parseSong()` (YouTube watch/shorts/youtu.be, Spotify track/album/playlist/episode/show) → `songCard()` (thumbnail first, iframe on tap: `youtube-nocookie.com/embed`, `open.spotify.com/embed`).
+- Emoji-only messages (1–3 emoji) are shown big (`isJumbo`).
 
 ### Camera
 - `openCamera()` uses `getUserMedia` (rear camera on touch devices, webcam on computers) in the full-screen `#cam` overlay with shutter, flip (shown only if there are 2+ cameras) and close. The frame goes to the normal photo preview, whose Cancel becomes "↺ Retake". If `getUserMedia` is missing or fails (not a permission denial), it falls back to `<input capture="environment">`.
 - APK: the workflow adds `android.permission.CAMERA`; Capacitor's WebChromeClient asks for it at runtime.
 
 ### Header
-- Only avatar, name/status and a ⋮ button. The ⋮ sheet (`openMainMenu`) holds: wallpaper, phone alerts, invite (admin); rename partner, settings, clear chat (both; admin = for both).
+- Avatar, name/status, ❤️ (Thinking of you) and ⋮. The ⋮ sheet (`openMainMenu`): Our space, Chat wallpaper (both); Phone alerts, Copy invite link (admin); Rename partner, Settings, Clear chat (both; admin = for both).
 
 ### Phone alerts (admin)
 - **App closed:** ntfy push. ⋮ → Phone alerts (and the helper bar until confirmed) opens the **setup sheet** `#nsetup`, with 3 steps: install the ntfy app (Play Store / App Store link) → `ntfy://ntfy.sh/<topic>` deep link to subscribe (with copy-topic fallback) → send a test → "Haan, aa gaya" sets `duochat.ntfyok=1`, which hides the prompt. "Nahi aaya" shows Android troubleshooting tips.
@@ -193,7 +222,11 @@ The website updates automatically through Pages about a minute after each push.
 
 **Verified 2026-12-21 (alerts fix):** RPC `duochat_ping` → message appears on the ntfy topic (polled); the app's “Test alert bhejo” succeeds; a second ping within 5 s returns `throttled`; non-`duochat-` topics are refused; anon cannot read `duochat_ping_log`.
 
+**Verified 2026-12-21 (fun update, real Supabase, two origins):** "i love you ❤️" plays hearts on both screens; ❤️ Thinking of you → full-screen heart on the other side + card in chat; partner sets Our space → strip shows on both ("1041 days together · 20 days to go · Our song"); partner sets a wallpaper for both → admin gets it; admin "Just me" wallpaper doesn't change the partner's; brightness slider; YouTube link → player card; voice note (fake mic stream) recorded, sent, received and played on the other side. Screenshots 9–12 in `screenshots/`.
+
 **Not verified:**
+- Voice notes with a real microphone, and the microphone permission inside the APK. Safari/iPhone records `audio/mp4`; not tested.
+- Vibration on a real phone.
 - The real camera on a phone or laptop (only a fake stream was used), and the camera permission inside the APK.
 - Phone alert flow on a real phone: ntfy deep link subscribe, duochat:// opening the APK, native notifications in the APK.
 - The APK on a real phone (install, keyboard fix, background behaviour).
@@ -202,7 +235,7 @@ The website updates automatically through Pages about a minute after each push.
 - The helper bar, because notification permission was denied in the test browser.
 
 ## 9. Ideas not built yet
-Voice notes, read receipts per photo, end-to-end encryption of payloads with a key derived from the Room ID (would also protect against anyone who learns the room name), and a desktop EXE (wrap the site with Tauri or Electron, or simply "Install app" from Chrome/Edge).
+Read receipts per photo, end-to-end encryption of payloads with a key derived from the Room ID (would also protect against anyone who learns the room name), and a desktop EXE (wrap the site with Tauri or Electron, or simply "Install app" from Chrome/Edge).
 
 ## 10. Rules to keep
 - Never store plaintext in the mailbox. Always `seal()` first.

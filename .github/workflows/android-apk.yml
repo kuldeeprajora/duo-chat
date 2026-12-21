@@ -58,7 +58,7 @@ jobs:
           cp assets/icon-only.png build/assets/icon-only.png
           cd build
           npm init -y > /dev/null
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/keyboard@7 @capacitor/local-notifications@7
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/keyboard@7 @capacitor/local-notifications@7 @capacitor/haptics@7
           npm install -D @capacitor/assets
           npx cap init "UsTalks" com.duochat.app --web-dir www
           cat > capacitor.config.json <<'EOF'
@@ -84,9 +84,10 @@ jobs:
                   </activity>"""
           assert 'android:scheme="duochat"' not in s
           s = s.replace('</activity>', f, 1)
-          # Camera button (take a photo and send it) needs the camera permission
-          if 'android.permission.CAMERA' not in s:
-              s = s.replace('<application', '<uses-permission android:name="android.permission.CAMERA" />\n    <application', 1)
+          # Camera (photos), microphone (voice notes), vibration (love effects / thinking of you)
+          for perm in ['CAMERA', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'VIBRATE']:
+              if 'android.permission.' + perm not in s:
+                  s = s.replace('<application', '<uses-permission android:name="android.permission.' + perm + '" />\n    <application', 1)
           open(p, 'w').write(s)
           print('deep link added')
           PY

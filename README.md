@@ -107,7 +107,12 @@ If you reset settings or change browser/phone, you get a new admin key. Then cre
 - **Correct times:** message times use the server clock, so a laptop whose clock is a few minutes off can't mix up the order.
 - **Camera:** tap 📷 in the message box to take a photo right now (phone camera or laptop webcam). Check it, add a caption, and send — or tap *Retake*.
 - **Message menu:** long-press a message (phone), or right-click / hover → ⋯ (computer): react with an emoji, reply, copy, edit, **delete for me**, or **delete for everyone** (your own messages only). A deleted message shows “🚫 This message was deleted” on both sides, even if the other person was offline at that moment.
-- **Wallpaper (admin):** ⋮ → **Chat wallpaper** → pick a design or your own photo. It appears on both of your screens.
+- **Wallpaper:** ⋮ → **Chat wallpaper** → choose **Both of us** or **Just me**, pick a design or your own photo, and drag **Brightness** if it's too dark or too bright. Either of you can change it.
+- **Thinking of you:** tap the ❤️ at the top. Your partner's screen shows a beating heart.
+- **Screen effects:** send "i love you", "miss you" or a heart emoji and hearts float up on both screens (with a small vibration on a phone). "Happy birthday" or 🎉 → confetti.
+- **Our space:** ⋮ → **Our space** (or tap the strip under the name): the day you got together, the next time you meet, and your song. The strip shows "N days together" and "N days to go".
+- **Voice notes:** with the message box empty, tap 🎤, speak, then tap ➤ to send (🗑️ to discard). Up to 2 minutes.
+- **Songs:** paste a YouTube or Spotify link and it plays right inside the chat.
 - **Photos:** tap the 🖼️ button (or paste a screenshot into the message box), add an optional caption, and tap *Send photo*. The photo is compressed in the browser (about 100–330 KB) and sent straight to the other side in small pieces over Supabase Realtime. It is **never stored on any server**. With *Save chat history* ON, browser storage (~5 MB) holds only a limited number of photos; when it's full, the oldest photos are dropped from the saved copy, but their captions stay.
 - **Edit:** long-press (or ⋯) your own message → **Edit**, change the text, and press Enter (Esc or ✕ cancels). The other side sees the new text marked *edited*. If they were offline, the edit reaches them when they come back.
 - **Offline delivery:** if your partner is offline when you send, the message waits on your device and is delivered automatically the next time you're both online. Meanwhile they get the ntfy ping. This works as long as your copy still exists: keep the app open, or turn **Save chat history** ON.
