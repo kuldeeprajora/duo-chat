@@ -265,17 +265,36 @@
   .bright-top{ display:flex; justify-content:space-between; font-size:14px; padding:0 4px 8px; }
   .bright-val{ color:var(--muted); }
   .bright input{ width:100%; accent-color:#9a6cf6; }
-  /* songs */
-  .song{ position:relative; display:block; margin:4px 0 4px; border-radius:10px; overflow:hidden; background:#0005; cursor:pointer; width:min(300px, 66vw); }
+  /* media cards + in-app player */
+  .song{ position:relative; display:block; margin:4px 0; border-radius:10px; overflow:hidden; background:#0006; cursor:pointer; width:min(300px, 66vw); }
   .sheet-box .song{ width:auto; margin:0 6px; }
   .song img{ display:block; width:100%; aspect-ratio:16/9; object-fit:cover; }
-  .song-play{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:54px; height:38px; border-radius:10px; background:#ff0033e6; color:#fff; display:grid; place-items:center; font-size:18px; }
-  .song.sp:not(:has(iframe)){ display:flex; align-items:center; gap:10px; padding:12px; background:#1db95433; }
+  .song-play{ position:absolute; left:50%; top:calc(50% - 14px); transform:translate(-50%,-50%); width:56px; height:40px; border-radius:12px; background:#ff0033e6; color:#fff; display:grid; place-items:center; font-size:18px; box-shadow:0 4px 14px #0007; }
+  .song:not(:has(img)){ display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 12px 0; }
+  .song.sp:not(:has(img)){ background:#1db9542e; } .song.sc{ background:#ff55002e; } .song.am{ background:#fa243c2e; } .song.ig{ background:#c1358433; }
   .song-ic{ font-size:22px; } .song-tx{ font-weight:600; }
-  .song iframe{ display:block; width:100%; border:0; }
-  .song-yt{ aspect-ratio:16/9; height:auto; }
-  .song-sp{ height:152px; } .song-sp.tall{ height:352px; }
-  .song-open{ display:block; font-size:12px; padding:5px 8px; color:var(--accent2) !important; text-decoration:none; background:#0004; }
+  .song-bar{ flex-basis:100%; font-size:12px; padding:6px 10px; background:#0005; color:#e6e3ff; }
+  .song:not(:has(img)) .song-bar{ margin:10px -12px 0; flex-basis:calc(100% + 24px); }
+  .player{ position:fixed; inset:0; z-index:80; background:#000c; display:flex; align-items:center; justify-content:center; padding:12px; }
+  .pl-box{ width:min(900px, 100%); background:var(--panel); border-radius:16px; overflow:hidden; box-shadow:0 20px 60px #000a; }
+  .pl-head{ display:flex; align-items:center; gap:4px; padding:6px 6px 6px 14px; font-weight:600; font-size:14px; }
+  #pl-title{ flex:1; }
+  .pl-btn{ width:36px; height:36px; border:0; border-radius:50%; background:#ffffff14; color:var(--text); font-size:16px; }
+  #pl-stage{ background:#000; aspect-ratio:16/9; }
+  .player.tall .pl-box{ width:min(420px, 100%); } .player.tall #pl-stage{ aspect-ratio:9/16; max-height:80vh; }
+  .player.audio #pl-stage{ aspect-ratio:auto; background:transparent; }
+  .pl-el{ display:block; width:100%; height:100%; border:0; background:#000; }
+  .player.audio .pl-el{ background:transparent; }
+  audio.pl-el{ height:54px; margin:8px 0; background:transparent; }
+  .player:not(.mini) #pl-max, .player.mini #pl-min{ display:none; }
+  /* mini: floats over the chat so you can keep talking */
+  .player.mini{ inset:auto 10px calc(76px + env(safe-area-inset-bottom)) auto; background:transparent; padding:0; }
+  .player.mini .pl-box{ width:min(260px, 64vw); border:1px solid var(--border); }
+  .player.mini .pl-head{ padding:3px 3px 3px 10px; font-size:12px; }
+  .player.mini .pl-btn{ width:28px; height:28px; font-size:13px; }
+  .player.mini.tall .pl-box{ width:150px; } .player.mini.tall #pl-stage{ max-height:40vh; }
+  .player.mini.audio .pl-box{ width:min(320px, 86vw); }
+  .player.mini.audio #pl-stage{ height:80px !important; overflow:hidden; }
   /* jumbo emoji */
   .text.jumbo{ font-size:40px; line-height:1.15; }
   .row:has(.text.jumbo) .bubble{ background:transparent !important; box-shadow:none; }
@@ -513,6 +532,18 @@
 </div>
 <!-- Full-size photo viewer -->
 <div id="viewer" class="overlay" hidden><img id="viewer-img" alt="Photo"></div>
+<!-- In-app player for YouTube / Spotify / … links -->
+<div id="player" class="player" hidden>
+  <div class="pl-box">
+    <div class="pl-head">
+      <span id="pl-title"></span>
+      <button id="pl-max" class="pl-btn" title="Bigger" aria-label="Bigger player">⤢</button>
+      <button id="pl-min" class="pl-btn" title="Keep chatting" aria-label="Small player">⤡</button>
+      <button id="pl-close" class="pl-btn" title="Close" aria-label="Close player">✕</button>
+    </div>
+    <div id="pl-stage"></div>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -965,6 +996,8 @@ function linkify(el, text) {
     if (m.index > last) el.append(text.slice(last, m.index));
     const a = document.createElement('a'); a.href = m[1]; a.textContent = m[1];
     a.target = '_blank'; a.rel = 'noopener noreferrer'; el.append(a);
+    const md = mediaFromUrl(m[1]);
+    if (md) a.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); openPlayer(md); };   // plays inside the app
     last = m.index + m[1].length;
   }
   if (last < text.length) el.append(text.slice(last));
@@ -1451,7 +1484,7 @@ $('file').onchange = () => { const f = $('file').files[0]; if (f) openPreview(f)
 $('pv-cancel').onclick = () => { const again = camFromCam; closePreview(); if (again) openCamera(); };
 $('pv-send').onclick = sendPhoto;
 $('pv-caption').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendPhoto(); } if (e.key === 'Escape') closePreview(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('sheet').hidden) closeSheet(); if (!$('cam').hidden) closeCam(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('sheet').hidden) closeSheet(); if (!$('cam').hidden) closeCam(); if (!$('player').hidden) minimizePlayer(); } });
 $('viewer').onclick = () => { $('viewer').hidden = true; $('viewer-img').removeAttribute('src'); };
 // Paste a screenshot/photo straight into the message box (desktop)
 $('input').addEventListener('paste', e => {
@@ -2094,39 +2127,106 @@ function voicePlayer(m) {
   return w;
 }
 
-/* ---------- Songs: YouTube / Spotify links play right inside the chat ---------- */
-function parseSong(text) {
+/* ---------- Media links (YouTube, Spotify, SoundCloud, Apple Music, Instagram, Vimeo, audio/video files)
+   play INSIDE the app: a card in the bubble → tap → in-app player (full screen, or a small floating
+   player so you can keep chatting while it plays). Nothing opens outside the app. ---------- */
+function ytStart(u) {
+  const t = (u.match(/[?&#](?:t|start)=(\d+h)?(\d+m)?(\d+)?s?/) || []);
+  return (parseInt(t[1]) || 0) * 3600 + (parseInt(t[2]) || 0) * 60 + (parseInt(t[3]) || 0);
+}
+function parseMedia(text) {
   if (!text) return null;
-  let m = text.match(/https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^\s]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-  if (m) return { kind:'yt', id:m[1], url: 'https://www.youtube.com/watch?v=' + m[1] };
-  m = text.match(/https?:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode|show)\/([A-Za-z0-9]{10,40})/);
-  if (m) return { kind:'sp', type:m[1], id:m[2], url: 'https://open.spotify.com/' + m[1] + '/' + m[2] };
+  const urls = text.match(/https?:\/\/[^\s<>"']+/g) || [];
+  for (const u of urls) { const r = mediaFromUrl(u); if (r) return r; }
   return null;
 }
-function songCard(song, autoplay) {
-  const c = document.createElement('div'); c.className = 'song ' + song.kind;
-  const frame = () => {
-    const f = document.createElement('iframe');
-    f.allow = 'autoplay; encrypted-media; clipboard-write; picture-in-picture; fullscreen';
-    f.referrerPolicy = 'strict-origin-when-cross-origin'; f.loading = 'lazy';
-    if (song.kind === 'yt') { f.src = 'https://www.youtube-nocookie.com/embed/' + song.id + '?autoplay=1&playsinline=1&rel=0'; f.className = 'song-yt'; }
-    else { f.src = 'https://open.spotify.com/embed/' + song.type + '/' + song.id; f.className = 'song-sp' + (song.type === 'track' || song.type === 'episode' ? '' : ' tall'); }
-    c.replaceChildren(f);
-    const open = document.createElement('a'); open.href = song.url; open.target = '_blank'; open.rel = 'noopener noreferrer';
-    open.className = 'song-open'; open.textContent = song.kind === 'yt' ? 'Open in YouTube ↗' : 'Open in Spotify ↗';
-    c.append(open);
-  };
-  if (autoplay) { frame(); return c; }
-  if (song.kind === 'yt') {
-    const im = document.createElement('img'); im.src = 'https://i.ytimg.com/vi/' + song.id + '/hqdefault.jpg'; im.alt = ''; im.loading = 'lazy';
-    const play = document.createElement('span'); play.className = 'song-play'; play.textContent = '▶';
-    c.append(im, play);
+function mediaFromUrl(u) {
+  let m;
+  if ((m = u.match(/^https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^\s]*&)?v=|shorts\/|embed\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/))) {
+    const st = ytStart(u), music = /music\.youtube/.test(u), shorts = /\/shorts\//.test(u);
+    return { kind:'yt', id:m[1], url:u, label: music ? 'YouTube Music' : 'YouTube', tall: shorts,
+      src: 'https://www.youtube-nocookie.com/embed/' + m[1] + '?autoplay=1&playsinline=1&rel=0&modestbranding=1' + (st ? '&start=' + st : ''),
+      thumb: 'https://i.ytimg.com/vi/' + m[1] + '/hqdefault.jpg' };
+  }
+  if ((m = u.match(/^https?:\/\/(?:www\.|m\.|music\.)?youtube\.com\/playlist\?(?:[^\s]*&)?list=([A-Za-z0-9_-]{10,64})/)))
+    return { kind:'yt', id:'', url:u, label:'YouTube playlist', src:'https://www.youtube-nocookie.com/embed/videoseries?list=' + m[1] + '&autoplay=1&playsinline=1' };
+  if ((m = u.match(/^https?:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]{10,40})/)))
+    return { kind:'sp', type:m[1], id:m[2], url:u, label:'Spotify', audio:true, h: (m[1] === 'track' || m[1] === 'episode') ? 152 : 380,
+      src:'https://open.spotify.com/embed/' + m[1] + '/' + m[2] + '?utm_source=generator' };
+  if ((m = u.match(/^https?:\/\/(?:www\.|m\.)?soundcloud\.com\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+(?:\/sets\/[A-Za-z0-9_-]+)?/)) || (m = u.match(/^https?:\/\/on\.soundcloud\.com\/[A-Za-z0-9]+/)))
+    return { kind:'sc', url:u, label:'SoundCloud', audio:true, h:166,
+      src:'https://w.soundcloud.com/player/?url=' + encodeURIComponent(m[0]) + '&auto_play=true&visual=false&show_comments=false' };
+  if ((m = u.match(/^https?:\/\/music\.apple\.com\/([a-z]{2}\/(?:album|playlist|song|station)\/[^\s?#]+(?:\?i=\d+)?)/)))
+    return { kind:'am', url:u, label:'Apple Music', audio:true, h: /\?i=|\/song\//.test(m[1]) ? 175 : 450, src:'https://embed.music.apple.com/' + m[1] };
+  if ((m = u.match(/^https?:\/\/(?:www\.)?instagram\.com\/(?:[A-Za-z0-9_.]+\/)?(reel|reels|p|tv)\/([A-Za-z0-9_-]{5,40})/)))
+    return { kind:'ig', url:u, label:'Instagram', tall:true, src:'https://www.instagram.com/' + (m[1] === 'reels' ? 'reel' : m[1]) + '/' + m[2] + '/embed/' };
+  if ((m = u.match(/^https?:\/\/(?:www\.)?vimeo\.com\/(\d{5,12})/)))
+    return { kind:'vm', url:u, label:'Vimeo', src:'https://player.vimeo.com/video/' + m[1] + '?autoplay=1' };
+  if (/^https:\/\/[^\s?#]+\.(mp3|m4a|aac|ogg|oga|wav|opus)(\?[^\s#]*)?$/i.test(u)) return { kind:'file', url:u, label:'Audio', audio:true, file:'audio', h:70, src:u };
+  if (/^https:\/\/[^\s?#]+\.(mp4|webm|mov|m4v)(\?[^\s#]*)?$/i.test(u)) return { kind:'file', url:u, label:'Video', file:'video', src:u };
+  return null;
+}
+const parseSong = parseMedia;     // "Our song" uses the same links
+const MEDIA_ICON = { yt:'▶', sp:'🎵', sc:'🎵', am:'🎵', ig:'📸', vm:'▶', file:'▶' };
+
+// Build the actual player element for a media item
+function mediaFrame(md) {
+  if (md.kind === 'file') {
+    const el = document.createElement(md.file); el.src = md.src; el.controls = true; el.autoplay = true;
+    el.setAttribute('playsinline', ''); el.preload = 'metadata'; el.className = 'pl-el';
+    return el;
+  }
+  const f = document.createElement('iframe');
+  f.src = md.src; f.className = 'pl-el';
+  f.allow = 'autoplay; encrypted-media; clipboard-write; picture-in-picture; fullscreen';
+  f.setAttribute('allowfullscreen', ''); f.referrerPolicy = 'strict-origin-when-cross-origin';
+  return f;
+}
+
+// The in-app player (one at a time). Full view or a small floating mini player.
+let playerMedia = null;
+function openPlayer(md) {
+  if (!md) return;
+  if (voiceEl) voiceEl.pause();
+  const p = $('player'), stage = $('pl-stage');
+  if (!playerMedia || playerMedia.src !== md.src) {
+    stage.replaceChildren(mediaFrame(md));
+    playerMedia = md;
+  }
+  $('pl-title').textContent = (MEDIA_ICON[md.kind] || '▶') + ' ' + md.label;
+  p.className = 'player' + (md.audio ? ' audio' : '') + (md.tall ? ' tall' : '');
+  stage.style.height = md.audio ? (md.h || 160) + 'px' : '';
+  p.hidden = false;
+  try { if (!history.state?.pl) history.pushState({ pl:1 }, ''); } catch {}   // phone Back button shrinks the player
+}
+window.addEventListener('popstate', () => { if (!$('player').hidden && !$('player').classList.contains('mini')) minimizePlayer(); });
+function closePlayer() {
+  const p = $('player'); p.hidden = true; $('pl-stage').replaceChildren(); playerMedia = null;
+}
+function minimizePlayer() { $('player').classList.add('mini'); }
+$('pl-close').onclick = closePlayer;
+$('pl-min').onclick = minimizePlayer;
+$('pl-max').onclick = () => $('player').classList.remove('mini');
+$('player').addEventListener('click', e => { if (e.target === $('player')) minimizePlayer(); });
+
+// The card shown inside a message bubble
+function songCard(md, inSheet) {
+  const c = document.createElement('div'); c.className = 'song ' + md.kind + (md.audio ? ' aud' : '');
+  if (md.thumb) {
+    const im = document.createElement('img'); im.src = md.thumb; im.alt = ''; im.loading = 'lazy';
+    im.onerror = () => im.remove();
+    c.append(im);
+    const play = document.createElement('span'); play.className = 'song-play'; play.textContent = '▶'; c.append(play);
   } else {
-    const ic = document.createElement('span'); ic.className = 'song-ic'; ic.textContent = '🎵';
-    const tx = document.createElement('span'); tx.className = 'song-tx'; tx.textContent = 'Play on Spotify';
+    const ic = document.createElement('span'); ic.className = 'song-ic'; ic.textContent = MEDIA_ICON[md.kind] || '▶';
+    const tx = document.createElement('span'); tx.className = 'song-tx'; const TYPE = { track:'song', album:'album', playlist:'playlist', episode:'podcast', show:'podcast', artist:'artist' };
+    tx.textContent = md.kind === 'sp' ? 'Spotify ' + (TYPE[md.type] || 'link') : md.kind === 'ig' ? 'Instagram reel' : md.label;
     c.append(ic, tx);
   }
-  c.onclick = ev => { ev.stopPropagation(); frame(); };
+  const bar = document.createElement('div'); bar.className = 'song-bar';
+  bar.textContent = (md.audio ? '🎧 ' : '▶ ') + 'Tap to play here' + (md.thumb ? ' · ' + md.label : '');
+  c.append(bar);
+  c.onclick = ev => { ev.stopPropagation(); ev.preventDefault(); if (inSheet) closeSheet(); openPlayer(md); };
   return c;
 }
 
@@ -2191,7 +2291,8 @@ function openUs(playSong) {
     box.append(stats);
     if (song) {
       const sl = document.createElement('div'); sl.className = 'field-label'; sl.textContent = '🎵 Our song'; box.append(sl);
-      box.append(songCard(song, !!playSong));
+      box.append(songCard(song, true));
+      if (playSong) setTimeout(() => { closeSheet(); openPlayer(song); }, 0);
     }
     const field = (label, type, val, ph) => {
       const l = document.createElement('label'); l.className = 'field-label'; l.textContent = label;
@@ -2200,12 +2301,12 @@ function openUs(playSong) {
     };
     const fSince = field('Together since', 'date', u.since);
     const fMeet = field('Next time we meet', 'date', u.meet);
-    const fSong = field('Our song (YouTube or Spotify link)', 'url', u.song, 'https://youtu.be/…');
+    const fSong = field('Our song (YouTube, Spotify, SoundCloud or Apple Music link)', 'url', u.song, 'https://youtu.be/…');
     const hint = document.createElement('div'); hint.className = 'sheet-hint'; hint.textContent = 'Shared with ' + peerLabel() + '. Either of you can change it.'; box.append(hint);
     const save = document.createElement('button'); save.className = 'btn primary'; save.textContent = 'Save';
     save.onclick = () => {
       const songV = fSong.value.trim();
-      if (songV && !parseSong(songV)) { toast('Please paste a YouTube or Spotify song link.'); return; }
+      if (songV && !parseSong(songV)) { toast('Please paste a YouTube, Spotify, SoundCloud or Apple Music link.'); return; }
       saveUs({ since: fSince.value, meet: fMeet.value, song: songV });
       closeSheet(); toast('💞 Saved for both of you', 2000);
     };

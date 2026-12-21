@@ -44,6 +44,7 @@ Read this file before you change anything. It covers what the owner wants, how t
 25. **Days together and countdown:** "Our space" (⋮ menu, or tap the strip under the header) holds *Together since*, *Next time we meet* and *Our song*. A thin strip under the header shows "N days together · N days to go · Our song". Shared, **either person can change it**.
 26. **Voice notes:** when the message box is empty, the send button is a 🎤. Tap to record (max 2 min), then 🗑️ discard or ➤ send. Works on the partner's laptop mic too.
 27. **Our song / song links:** a YouTube or Spotify link in a message shows a player card (tap to play inside the chat).
+29. **Links play inside the app.** A song or video link must play right in UsTalks, without leaving the app or website.
 28. **Wallpaper from both sides** with a choice of **Both of us** or **Just me**, plus a **brightness slider** (this device only).
 
 > Vibration: Android APK (Haptics plugin) and Android Chrome. Laptops and iPhone Safari don't vibrate; that is a platform limit. The owner asked for vibration on *their* phone; the partner is on a laptop, so in practice only the owner feels it.
@@ -150,7 +151,8 @@ Broadcast uses `self:false, ack:true`. Events:
 - `sendNudge()` → message `kind:'nudge'` (delivered and mailboxed like any message, 3 s cooldown). `celebrateIncoming()` → `showThinking()` full-screen heart + `buzz()`.
 - `effectFor(text)` (`LOVE_RE`, `PARTY_RE`) → `playEffect('love'|'party')`, on send and on live receive (not for old/mailbox messages older than 10 min). `buzz()` uses Capacitor Haptics in the APK, else `navigator.vibrate`.
 - Voice: `startRecording` / `stopRecording` / `finishRecording` with MediaRecorder (opus 24 kbps), `voicePlayer(m)` (one shared `Audio`). APK workflow adds RECORD_AUDIO, MODIFY_AUDIO_SETTINGS, VIBRATE and `@capacitor/haptics`.
-- Songs: `parseSong()` (YouTube watch/shorts/youtu.be, Spotify track/album/playlist/episode/show) → `songCard()` (thumbnail first, iframe on tap: `youtube-nocookie.com/embed`, `open.spotify.com/embed`).
+- Media links: `parseMedia()` / `mediaFromUrl()` (= `parseSong`) recognise YouTube (watch, youtu.be, shorts, live, music.youtube, playlists, `t=` start time), Spotify (track/album/playlist/episode/show/artist), SoundCloud, Apple Music, Instagram reels/posts, Vimeo, and direct audio/video file links. `songCard()` in the bubble; tapping the card **or the link text** calls `openPlayer()` — an in-app overlay `#player` (iframe or `<audio>/<video>`). ⤡ shrinks it to a floating mini player (keeps playing while you chat), ⤢ enlarges, ✕ stops. Escape / Android Back shrinks it (a `history.pushState` entry). Other links still open outside.
+- Spotify embeds play a 30-second **preview** unless the person is logged in to Spotify in that browser; inside the APK that means previews. YouTube plays in full.
 - Emoji-only messages (1–3 emoji) are shown big (`isJumbo`).
 
 ### Camera
@@ -227,6 +229,7 @@ The website updates automatically through Pages about a minute after each push.
 **Not verified:**
 - Voice notes with a real microphone, and the microphone permission inside the APK. Safari/iPhone records `audio/mp4`; not tested.
 - Vibration on a real phone.
+- YouTube/Spotify players inside the APK WebView (fine in Chrome). If YouTube shows "Error 153" there, it's the WebView's referrer.
 - The real camera on a phone or laptop (only a fake stream was used), and the camera permission inside the APK.
 - Phone alert flow on a real phone: ntfy deep link subscribe, duochat:// opening the APK, native notifications in the APK.
 - The APK on a real phone (install, keyboard fix, background behaviour).
