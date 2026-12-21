@@ -1854,7 +1854,15 @@ async function notify(title, body) {
 // ntfy: topic can be "mytopic" (ntfy.sh) or a full URL "https://my-ntfy.example/mytopic".
 // Sent as a JSON body with text/plain content-type → a "simple" CORS request, no preflight.
 // PRIVACY: only a generic text is ever sent — never the chat message.
+// ntfy.sh blocks publishes coming from a browser (403), so ntfy.sh topics go through the
+// Supabase function duochat_ping (server → ntfy). Custom ntfy servers are still called directly.
 async function postNtfy(topicOrUrl, title, message, click) {
+  if (sb && /^duochat-[A-Za-z0-9_-]{4,64}$/.test(topicOrUrl)) {
+    try {
+      const { data, error } = await sb.rpc('duochat_ping', { p_topic:topicOrUrl, p_title:title, p_message:message, p_click: click || pageUrl() });
+      if (!error) return data === 'ok' || data === 'throttled';
+    } catch {}
+  }
   let server = 'https://ntfy.sh', topic = topicOrUrl;
   if (/^https?:\/\//i.test(topicOrUrl)) {
     try { const u = new URL(topicOrUrl); server = u.origin; topic = u.pathname.replace(/^\/+|\/+$/g, ''); } catch { return false; }

@@ -1,4 +1,4 @@
--- Duo Chat: offline mailbox + server clock.
+-- UsTalks (Duo Chat): offline mailbox + server clock + phone alerts.
 -- Run once in Supabase → SQL Editor. Safe to run again.
 -- The mailbox holds only AES-GCM ciphertext (key derived from the Room ID, never sent to the server).
 -- Items are deleted as soon as they are delivered; anything older than 30 days is purged.
@@ -49,3 +49,41 @@ grant execute on function public.duochat_now() to anon, authenticated;
 grant execute on function public.duochat_box_put(text, text, text, text) to anon, authenticated;
 grant execute on function public.duochat_box_get(text, text) to anon, authenticated;
 grant execute on function public.duochat_box_del(text, text[]) to anon, authenticated;
+
+-- ===== Phone alerts (ntfy) sent from the server =====
+-- ntfy.sh now blocks publishes that come from a browser (any request with Origin / Sec-Fetch headers → 403).
+-- So the app asks Supabase to send the ping. Only "duochat-…" topics, at most one ping per topic every 5 s,
+-- and the app only ever sends a generic text (never the chat message).
+create extension if not exists pg_net with schema extensions;
+
+create table if not exists public.duochat_ping_log (
+  topic text primary key,
+  at    timestamptz not null default now()
+);
+alter table public.duochat_ping_log enable row level security;
+revoke all on public.duochat_ping_log from anon, authenticated;
+
+create or replace function public.duochat_ping(p_topic text, p_title text, p_message text, p_click text) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare
+  last_at timestamptz;
+  body jsonb;
+begin
+  if p_topic is null or p_topic !~ '^duochat-[A-Za-z0-9_-]{4,64}$' then return 'bad-topic'; end if;
+  select at into last_at from duochat_ping_log where topic = p_topic;
+  if last_at is not null and now() - last_at < interval '5 seconds' then return 'throttled'; end if;
+  insert into duochat_ping_log (topic, at) values (p_topic, now())
+    on conflict (topic) do update set at = now();
+  delete from duochat_ping_log where at < now() - interval '30 days';
+  body := jsonb_build_object('topic', p_topic,
+                             'title', left(coalesce(nullif(p_title, ''), 'UsTalks'), 60),
+                             'message', left(coalesce(nullif(p_message, ''), 'New message arrived'), 120),
+                             'tags', jsonb_build_array('speech_balloon'),
+                             'priority', 4);
+  if p_click ~ '^(duochat://open|https://[^[:space:]]{1,250})$' then body := body || jsonb_build_object('click', p_click); end if;
+  perform net.http_post(url := 'https://ntfy.sh/', body := body, headers := '{"Content-Type":"application/json"}'::jsonb);
+  return 'ok';
+end $$;
+
+revoke all on function public.duochat_ping(text, text, text, text) from public;
+grant execute on function public.duochat_ping(text, text, text, text) to anon, authenticated;

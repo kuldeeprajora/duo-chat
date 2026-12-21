@@ -48,7 +48,7 @@ Read this file before you change anything. It covers what the owner wants, how t
 | Website (GitHub Pages, legacy build from `main` root) | https://kuldeeprajora.github.io/duo-chat/ |
 | APK (always the latest) | https://github.com/kuldeeprajora/duo-chat/releases/download/latest-apk/UsTalks.apk (the same file is also published as `DuoChat.apk`, so the old link keeps working) |
 | Supabase project | `vppqikihovlznnktemcq` (Realtime on, public channel access on). Only the **publishable** key is used, and it sits in `index.html` meta tags. The secret key is never used. |
-| Supabase DB objects | Created by `supabase-setup.sql` (already run once on 2026-12-21; safe to re-run): table `duochat_mailbox` (RLS on, no direct access for anon), RPCs `duochat_now`, `duochat_box_put`, `duochat_box_get`, `duochat_box_del`. |
+| Supabase DB objects | Created by `supabase-setup.sql` (run on 2026-12-21; safe to re-run): table `duochat_mailbox` (RLS on, no direct access for anon), RPCs `duochat_now`, `duochat_box_put`, `duochat_box_get`, `duochat_box_del`; plus extension `pg_net`, table `duochat_ping_log` and RPC `duochat_ping` (phone alerts, see §5). |
 | ntfy | public https://ntfy.sh, no account. Topics are random `duochat-<hex>` names. |
 | Repo secret | `ANDROID_DEBUG_KEYSTORE`: a base64 PKCS12 keystore (password `android`, alias `androiddebugkey`). It gives every APK the same signature, so new builds install as updates. **Do not regenerate it.** A different key forces an uninstall, and the app data (admin key, history) would be lost. |
 
@@ -148,7 +148,8 @@ Broadcast uses `self:false, ack:true`. Events:
 
 ### Notifications (admin only)
 - `notify()` (browser) and `chime()` return early for non-admins. `pingPartner()` returns early **for the admin**, so only the partner's app posts to ntfy, and only to the admin's topic.
-- ntfy: POST JSON to `https://ntfy.sh/` with a `text/plain` body (no CORS preflight). Generic text only, `"New message arrived"`, **never the message text**. There is a 15 s throttle, and "smart ping" skips the ping when the admin is visibly online.
+- **ntfy.sh blocks browser publishes** (found 2026-12-21: any request with an `Origin` or `Sec-Fetch-*` header gets 403 `blocked`, origin `ntlb`; the same request from curl works). So `postNtfy()` calls the Supabase RPC `duochat_ping(topic,title,message,click)`, which posts to ntfy.sh from the database with `pg_net`. It only accepts `duochat-…` topics, throttles one ping per topic per 5 s (`duochat_ping_log`), and allows `click` only for `duochat://open` or https URLs (Postgres regex repetition max is 255). Custom/self-hosted ntfy URLs still use a direct browser `fetch`.
+- ntfy payload: JSON to `https://ntfy.sh/`. Generic text only, `"New message arrived"`, **never the message text**. There is a 15 s throttle, and "smart ping" skips the ping when the admin is visibly online.
 - Topics are exchanged automatically through presence. The partner's ntfy UI, test button and helper bar are hidden.
 
 ### Mobile keyboard
@@ -189,6 +190,8 @@ The website updates automatically through Pages about a minute after each push.
 **Verified earlier:** messages both ways and ticks to Seen; typing; presence; signed config and clear; rejection of forged commands; room move; rejoin by Room ID with TOFU key; one-click invite; missed messages, edits and photos delivered after reconnect; admin-only notifications (partner → admin ntfy ping with generic text; admin → no ping); edit sync; photo send both ways (a 2400×1800 photo compressed to 195 KB in 5 chunks); keyboard fix with a mocked plugin in a phone-sized viewport.
 
 **Verified 2026-12-21 (UsTalks update, real Supabase, two origins):** delete for everyone both live and with the partner offline (via mailbox `d-`); the partner's menu has no "Delete for everyone" on the admin's messages; reactions both ways; wallpaper preset and own-photo wallpaper reach the partner; header ⋮ menu differs for admin and member; camera flow (with a fake video stream): shutter → preview → Retake/Send → received; laptop view with hover ↩/⋯ buttons. Screenshots are in `screenshots/` (local, in the zip).
+
+**Verified 2026-12-21 (alerts fix):** RPC `duochat_ping` → message appears on the ntfy topic (polled); the app's “Test alert bhejo” succeeds; a second ping within 5 s returns `throttled`; non-`duochat-` topics are refused; anon cannot read `duochat_ping_log`.
 
 **Not verified:**
 - The real camera on a phone or laptop (only a fake stream was used), and the camera permission inside the APK.
